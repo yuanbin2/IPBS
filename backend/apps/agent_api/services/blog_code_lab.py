@@ -24,7 +24,7 @@ def runtime_origin():
         parsed = urlsplit(origin)
     except ValueError:
         return ""
-    local = settings.LOCAL_MODE and parsed.hostname in {"127.0.0.1", "localhost"} and parsed.scheme == "http"
+    local = settings.LOCAL_MODE and parsed.scheme == "http"
     if (
         (parsed.scheme != "https" and not local)
         or not parsed.netloc

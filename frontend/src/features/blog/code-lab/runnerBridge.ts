@@ -14,7 +14,7 @@ export class RunnerBridge {
   run(input: { origin: string; code: string; stdin: string; language: CodeLabLanguage }, callbacks: Callbacks) {
     this.stop();
     const url = new URL(input.origin);
-    const local = ["127.0.0.1", "localhost"].includes(location.hostname) && ["127.0.0.1", "localhost"].includes(url.hostname) && url.protocol === "http:";
+    const local = url.protocol === "http:" && location.hostname === url.hostname;
     if ((url.protocol !== "https:" && !local) || url.origin !== input.origin || url.origin === location.origin || url.username || url.password) throw Error("运行环境必须配置为独立的可信来源");
     if (byteLength(input.code) > LIMITS.code_bytes || byteLength(input.stdin) > LIMITS.stdin_bytes) throw Error("代码和输入各不能超过 64 KiB");
     const frame = document.createElement("iframe");
