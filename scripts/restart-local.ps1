@@ -114,9 +114,9 @@ $backendProcess = $null
 $frontendProcess = $null
 try {
     $backendProcess = Start-Process -FilePath $pythonExe -ArgumentList @($managePy, 'runserver', "127.0.0.1:$backendPort", '--noreload') -WorkingDirectory $projectRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $runDir 'backend.stdout.log') -RedirectStandardError (Join-Path $runDir 'backend.stderr.log')
-    @{ id = $backendProcess.Id; startedUtcTicks = $backendProcess.StartTime.ToUniversalTime().Ticks } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $runDir 'backend.pid.json')
+    @{ id = $backendProcess.Id; startedUtcTicks = $backendProcess.StartTime.ToUniversalTime().Ticks; url = $backendUrl; projectRoot = $projectRoot } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $runDir 'backend.pid.json')
     $frontendProcess = Start-Process -FilePath $nodeExe -ArgumentList @($viteJs, '--host', '127.0.0.1', '--port', "$frontendPort", '--strictPort') -WorkingDirectory $frontendDir -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $runDir 'frontend.stdout.log') -RedirectStandardError (Join-Path $runDir 'frontend.stderr.log')
-    @{ id = $frontendProcess.Id; startedUtcTicks = $frontendProcess.StartTime.ToUniversalTime().Ticks } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $runDir 'frontend.pid.json')
+    @{ id = $frontendProcess.Id; startedUtcTicks = $frontendProcess.StartTime.ToUniversalTime().Ticks; url = $frontendUrl; projectRoot = $projectRoot } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $runDir 'frontend.pid.json')
 
     $ready = $false
     for ($attempt = 0; $attempt -lt 45; $attempt++) {

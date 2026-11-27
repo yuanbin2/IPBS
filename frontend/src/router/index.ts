@@ -6,6 +6,7 @@ import { useAuthStore } from "../stores/auth";
 const AgentChatView = () => import("../views/AgentChatView.vue");
 const AdminApprovalView = () => import("../views/AdminApprovalView.vue");
 const BlogView = () => import("../views/BlogView.vue");
+const CodeLabPreviewView = () => import("../views/CodeLabPreviewView.vue");
 const BlogSettingsView = () => import("../features/blog/components/BlogSettingsView.vue");
 const CollectionDetailView = () => import("../views/CollectionDetailView.vue");
 const CollectionManagerView = () => import("../views/CollectionManagerView.vue");
@@ -21,6 +22,7 @@ const SecurityView = () => import("../views/SecurityView.vue");
 const router = createRouter({
   history: createWebHistory(),
   routes: [
+    { path: "/blog/tools/code-lab", name: "blog-code-lab", component: () => import("../views/CodeLabView.vue"), meta: { public: true } },
     {
       path: "/landing",
       name: "landing",
@@ -66,6 +68,12 @@ const router = createRouter({
       component: BlogSettingsView
     },
     {
+      path: "/blog/code-lab/preview",
+      name: "blog-code-lab-preview",
+      component: CodeLabPreviewView,
+      meta: { public: true, interfacePreview: true }
+    },
+    {
       path: "/blog/:slug?",
       name: "blog",
       component: BlogView,
@@ -103,6 +111,8 @@ const router = createRouter({
 });
 
 router.beforeEach(async (to) => {
+  // This self-contained interface prototype has no account or backend dependency.
+  if (to.meta.public && to.meta.interfacePreview) return true;
   const auth = useAuthStore();
   if (!auth.loaded) {
     await auth.bootstrap();

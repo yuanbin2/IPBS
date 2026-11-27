@@ -27,6 +27,7 @@ class SecurityAuditEvent(models.Model):
         SENSITIVE_INPUT = "sensitive_input", "Sensitive input"
         OUTPUT_REDACTED = "output_redacted", "Output redacted"
         TOOL_BLOCKED = "tool_blocked", "Tool blocked"
+        CODE_LAB_POLICY_UPDATED = "code_lab_policy_updated", "Code lab policy updated"
         COMMENT_MODERATED = "comment_moderated", "Comment moderated"
         COMMENT_REPORT_REVIEWED = "comment_report_reviewed", "Comment report reviewed"
         BLOG_INTERACTION_RESTRICTED = "blog_interaction_restricted", "Blog interaction restricted"

@@ -18,6 +18,7 @@
 
 | 功能 | 参考文档 | 状态核对 |
 | --- | --- | --- |
+| 博客代码实验台（Python/JavaScript，自由练习与文章关联） | [SDD 需求规格](specs/blog-code-lab/spec.md)、[技术设计](specs/blog-code-lab/design.md)、[任务与验收](specs/blog-code-lab/tasks.md)、[运行域部署](../code-lab-runtime/README.md) | 2026-11-26 V1 已本地实现；V2 已本地实现“无代码也可打开＋函数/类模板”，执行上限 10 秒；正式部署/PG/用户验收未完成 |
 | 长截图 OCR → Markdown、逐块校对、私有笔记/草稿 | [长截图 OCR V3.0](长截图OCR转Markdown与私有笔记设计V3.0.md) | 已有本地实现；真实样本质量门槛见 B-045/B-048 |
 | OCR 配图跨屏合并、候选确认与裁剪限制 | [配图设计 V3.1](截图OCR跨屏图片识别设计V3.1.md) | 本地实现并合成样本 Edge 回归；真实用户图像和识别率待验收 |
 | HTML 导入 Markdown 草稿 | [HTML 导入 V2.4](HTML导入Markdown博客设计V2.4.md) | 本地预览/确认实现；公网来源、Bucket 和真实样本仍待验证 |

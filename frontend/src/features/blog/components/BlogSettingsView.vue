@@ -9,6 +9,7 @@ import { useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { apiUrl } from "../../../api/client";
 import { useAuthStore } from "../../../stores/auth";
+import CodeLabSettings from "../code-lab/CodeLabSettings.vue";
 
 const router = useRouter();
 const auth = useAuthStore();
@@ -160,6 +161,7 @@ onMounted(() => {
       </section>
 
       <p v-if="error" class="settings-error">{{ error }}</p>
+      <CodeLabSettings v-if="auth.session.role === 'admin'" />
 
       <p v-if="!canEdit" class="settings-note">当前账号没有编辑站点设置的权限（需要管理员或运营角色），页面为只读。</p>
 

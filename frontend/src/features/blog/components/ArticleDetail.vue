@@ -11,6 +11,11 @@ import ThemeSwitcher from "./ThemeSwitcher.vue";
 import ThemeCreator from "./ThemeCreator.vue";
 import InlineArticleEditor from "./InlineArticleEditor.vue";
 import type { DraftOwner } from "../utils/draftStorage";
+import { articleCodeExamples, type CodeLabExample } from "../code-lab/examples";
+import { CODE_LAB_SOURCE_CLASS } from "../code-lab/markdown";
+import type { ArticleCodeLabPolicy } from "../code-lab/contracts";
+
+import { labOpened, labDock, labRequest, openScratchpad, openArticleLab, closeWorkspace } from "../code-lab/workspace";
 
 const props = defineProps<{
   article: BlogArticle;
@@ -58,7 +63,8 @@ const collapsedSections = ref<Set<number>>(new Set());
 const themeStore = useThemeStore();
 const articleThemeRef = ref<HTMLElement>();
 const readingProgress = ref(0);
-const inlineEditing = computed(() => Boolean(props.canEdit && props.draftOwner));
+const codeLabReading = ref(false);
+const inlineEditing = computed(() => Boolean(props.canEdit && props.draftOwner && !codeLabReading.value));
 const outlineHeadings = computed(() => inlineEditing.value ? editorHeadings.value : headings.value);
 const inlineEditorRef = ref<InstanceType<typeof InlineArticleEditor>>();
 const editorDirty = ref(false);
@@ -67,6 +73,83 @@ const selectedArticleQuote = ref("");
 const selectedArticleOffset = ref<number | null>(null);
 const annotationNotes = ref<PrivateNote[]>([]);
 const annotationsOpen = ref(!window.matchMedia("(max-width: 900px)").matches);
+const codeLabPolicy = ref<ArticleCodeLabPolicy | undefined>(props.article.code_lab);
+const codeExamples = computed(() => articleCodeExamples(props.article.content || "").filter(example => codeLabPolicy.value?.enabled && codeLabPolicy.value.languages.includes(example.language)));
+watch(() => props.article.code_lab, value => { codeLabPolicy.value = value; });
+watch(() => labRequest.value?.article?.policy, value => { if (value && labRequest.value?.article?.slug === props.article.slug) codeLabPolicy.value = value; });
+const codeLabOpen = ref(false);
+const codeLabMounted = ref(false);
+const codeLabTab = ref<"article" | "lab">("article");
+function setLabDock(element: unknown) { labDock.value = element as HTMLElement | null; }
+let codeLabReadingTop = 0;
+let codeLabTrigger: HTMLElement | undefined;
+let codeActionFrame = 0;
+
+function refreshCodeActions() {
+  const preview = contentRef.value?.querySelector<HTMLElement>(".article-content .md-editor-preview");
+  if (!preview) return;
+  preview.querySelectorAll(".article-code-run").forEach(button => button.remove());
+  if (inlineEditing.value) return;
+  for (const example of codeExamples.value) {
+    const line = example.id.replace("article-fence-", "");
+    const marker = `${CODE_LAB_SOURCE_CLASS}${line}`;
+    const block = preview.querySelector<HTMLElement>(`.md-editor-code.${marker}`);
+    const code = block?.querySelector<HTMLElement>("pre code");
+    const header = block?.querySelector(".md-editor-code-action");
+    if (!code || !header) continue;
+    // Verify that this is the rendered source token, including repeated fences.
+    const text = Array.from(code.querySelectorAll(".md-editor-code-block"), row => row.textContent || "").join("\n");
+    if (text !== example.code) continue;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "article-code-run";
+    button.setAttribute("aria-label", `运行代码 · ${example.language === "python" ? "Python" : "JavaScript"} · ${example.title}`);
+    button.title = "载入实验台后，可修改代码和输入再运行";
+    // The visible label is CSS-generated: adding controls must not change the
+    // article text nodes used by existing selection/comment anchor offsets.
+    button.onclick = event => { event.preventDefault(); event.stopPropagation(); void openCodeLab(example, button); };
+    header.append(button);
+  }
+}
+function scheduleCodeActions() {
+  cancelAnimationFrame(codeActionFrame);
+  void nextTick(() => { codeActionFrame = requestAnimationFrame(refreshCodeActions); });
+}
+watch([codeExamples, inlineEditing], scheduleCodeActions, { flush: "post" });
+
+async function switchCodeLabTab(tab: "article" | "lab") {
+  if (tab === codeLabTab.value) return;
+  if (tab === "lab") codeLabReadingTop = contentRef.value?.scrollTop || 0;
+  codeLabTab.value = tab;
+  await nextTick();
+  if (tab === "article" && contentRef.value) contentRef.value.scrollTop = codeLabReadingTop;
+}
+async function openCodeLab(example?: CodeLabExample, trigger?: HTMLElement) {
+  if (inlineEditing.value) {
+    if (!leaveEditor()) { closeWorkspace(); return; }
+    codeLabReading.value = true;
+  }
+  if (!codeLabOpen.value || codeLabTab.value === "article") codeLabReadingTop = contentRef.value?.scrollTop || 0;
+  codeLabTrigger = trigger || (document.activeElement instanceof HTMLElement ? document.activeElement : undefined);
+  codeLabMounted.value = true;
+  codeLabOpen.value = true;
+  codeLabTab.value = "lab";
+  await nextTick();
+  if (example) openArticleLab(example, { slug: props.article.slug, publicationVersion: props.article.publication_version, policy: codeLabPolicy.value, draftScope: `${props.draftOwner?.workspace || 'public'}:${props.draftOwner?.actor || 'guest'}:${props.article.id}:v${props.article.publication_version}` });
+  else openScratchpad();
+}
+function closeCodeLab() {
+  const wasOpen = codeLabOpen.value;
+  closeWorkspace(); codeLabOpen.value = false; codeLabTab.value = "article";
+  if (wasOpen) void nextTick(() => {
+    if (contentRef.value) contentRef.value.scrollTop = codeLabReadingTop;
+    if (codeLabTrigger?.isConnected) codeLabTrigger.focus({ preventScroll: true });
+  });
+}
+watch(labOpened, open => {
+  if (open && !codeLabOpen.value) void openCodeLab();
+  if (!open && codeLabOpen.value) closeCodeLab();
+});
 const annotationsLoading = ref(false);
 const annotationError = ref("");
 const annotationContent = ref("");
@@ -238,6 +321,7 @@ function generateHeadingId(options: { text: string; level: number; index: number
 function handleGetCatalog(list: HeadList[]) {
   headings.value = list;
   nextTick(() => applyCollapsibleSections());
+  scheduleCodeActions();
 }
 
 function refreshEditorOutline() {
@@ -670,6 +754,8 @@ onMounted(() => {
   scheduleHighlights();
 });
 onBeforeUnmount(() => {
+  labDock.value = null;
+  cancelAnimationFrame(codeActionFrame);
   commentSectionObserver?.disconnect();
   commentSequences.quote++;
   commentSequences.plain++;
@@ -706,6 +792,9 @@ function takeNote() {
 }
 
 watch(() => props.article.slug, () => {
+  closeCodeLab();
+  codeLabReading.value = false;
+  codeLabMounted.value = false;
   editorDirty.value = false;
   editorHeadings.value = [];
   annotationContent.value = "";
@@ -748,6 +837,8 @@ defineExpose({ confirmLeave: leaveEditor });
         >下一篇：{{ collectionContext.next.title }} →</router-link>
       </nav>
       <div class="article-actions-bar">
+        <el-button v-if="codeLabReading && canEdit" @click="closeCodeLab(); codeLabReading = false">返回编辑</el-button>
+        <el-button @click="codeLabOpen ? closeCodeLab() : openCodeLab()">{{ codeLabOpen ? '收起实验台' : '代码实验台' }}</el-button>
         <ThemeSwitcher />
         <el-button v-if="canTakeNotes" :icon="Notebook" @pointerdown="captureSelection" @click="takeNote">笔记本</el-button>
         <el-button type="primary" :icon="ChatDotRound" @click="$emit('askAgent', article)">让 Agent 总结</el-button>
@@ -772,9 +863,13 @@ defineExpose({ confirmLeave: leaveEditor });
     </header>
 
     <!-- 主内容区域 -->
-    <div class="article-content-wrapper" :class="{ 'is-editing': inlineEditing, 'has-outline': outlineHeadings.length > 0 }">
+    <div v-if="codeLabOpen" class="article-lab-tabs" role="tablist" aria-label="阅读与实验台">
+      <button type="button" role="tab" :aria-selected="codeLabTab === 'article'" @click="switchCodeLabTab('article')">阅读文章</button>
+      <button type="button" role="tab" :aria-selected="codeLabTab === 'lab'" @click="switchCodeLabTab('lab')">代码实验台</button>
+    </div>
+    <div class="article-content-wrapper" :class="{ 'is-editing': inlineEditing, 'has-outline': outlineHeadings.length > 0, 'has-code-lab': codeLabOpen, 'show-lab-tab': codeLabTab === 'lab' }">
       <!-- 左侧大纲 -->
-      <aside class="article-outline" v-if="outlineHeadings.length">
+      <aside class="article-outline" v-if="outlineHeadings.length && !codeLabOpen">
         <div class="outline-header">
           <span>本文目录</span>
           <small>{{ outlineHeadings.length }} 节</small>
@@ -821,6 +916,7 @@ defineExpose({ confirmLeave: leaveEditor });
             </div>
             <div class="article-read-body">
               <MdPreview
+                :id="`blog-article-${article.id}`"
                 :model-value="article.content || ''"
                 :sanitize="sanitizeArticleHtml"
                 language="zh-CN"
@@ -829,6 +925,8 @@ defineExpose({ confirmLeave: leaveEditor });
                 :show-code-row-number="true"
                 :md-heading-id="generateHeadingId"
                 @onGetCatalog="handleGetCatalog"
+                @onHtmlChanged="scheduleCodeActions"
+                @onRemount="scheduleCodeActions"
                 class="article-content blog-md-preview"
               />
             </div>
@@ -924,7 +1022,7 @@ defineExpose({ confirmLeave: leaveEditor });
           </p>
         </section>
       </main>
-      <aside v-if="article.status === 'published' || canTakeNotes" class="article-annotations" :class="{ collapsed: !annotationsOpen }" aria-label="高亮与侧边评论">
+      <aside v-if="!codeLabOpen && (article.status === 'published' || canTakeNotes)" class="article-annotations" :class="{ collapsed: !annotationsOpen }" aria-label="高亮与侧边评论">
         <button class="annotation-toggle" type="button" :aria-expanded="annotationsOpen" @click="annotationsOpen = !annotationsOpen">
           <span>高亮与评论 <small v-if="quotePage.loaded">{{ annotationNotes.length + quotePage.total }}</small></span>
           <span aria-hidden="true">{{ annotationsOpen ? "›" : "‹" }}</span>
@@ -1009,6 +1107,9 @@ defineExpose({ confirmLeave: leaveEditor });
           </nav>
         </div>
       </aside>
+      <aside v-if="codeLabMounted && !inlineEditing" v-show="codeLabOpen" class="article-code-lab" aria-label="实验台区域">
+        <div :ref="setLabDock" class="article-lab-dock" />
+      </aside>
     </div>
   </section>
 
@@ -1016,6 +1117,23 @@ defineExpose({ confirmLeave: leaveEditor });
 </template>
 
 <style scoped>
+.article-lab-tabs { display: none; }
+.article-content :deep(.article-code-run) { display: inline-flex; align-items: center; flex: 0 0 auto; margin-left: 12px; padding: 3px 10px; border: 1px solid #c4d8cb; border-radius: 5px; color: #226047; background: #edf6ef; font-family: system-ui, sans-serif; font-size: 13px; font-weight: 500; line-height: 1.5; cursor: pointer; }
+.article-content :deep(.article-code-run::after) { content: "运行代码"; white-space: nowrap; }
+.article-content :deep(.article-code-run:hover) { background: #dceee2; border-color: #70a489; }
+.article-content :deep(.article-code-run:focus-visible) { outline: 2px solid #287657; outline-offset: 3px; }
+.article-code-lab { flex: 0 0 46%; min-width: 0; width: 46%; padding: 16px; background: #f4f7f3; overflow-y: auto; }
+.has-code-lab .article-main { min-width: 0; max-width: none; margin: 0; flex: 1; }
+.article-code-lab :deep(.lab-panel) { height: max(820px,100%); }
+.article-lab-dock { height: 100%; min-height: 860px; }
+@media (max-width: 1100px) {
+  .article-lab-tabs { display: flex; justify-content: center; border-bottom: 1px solid #dce5da; }
+  .article-lab-tabs button { border: 0; border-bottom: 2px solid transparent; padding: 11px 24px; color: #8b9c86; background: none; cursor: pointer; }
+  .article-lab-tabs button[aria-selected=true] { border-bottom-color: #5d8255; color: #496c43; }
+  .has-code-lab .article-code-lab { display: none; width: 100%; flex: 1; }
+  .has-code-lab.show-lab-tab .article-main { display: none; }
+  .has-code-lab.show-lab-tab .article-code-lab { display: block; }
+}
 .collection-context-bar {
   display: flex;
   flex-wrap: wrap;

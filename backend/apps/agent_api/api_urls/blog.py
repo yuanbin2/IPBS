@@ -9,11 +9,12 @@ from ..views.blog_articles import (
     BlogArticleRelatedView,
     BlogImageUploadView,
 )
+from ..views.blog_code_lab import BlogCodeLabArticlePolicyView, BlogCodeLabCapabilitiesView, BlogCodeLabPolicyView
 from ..views.blog_collections import (
     BlogCollectionAutoRuleDetailView,
     BlogCollectionAutoRuleView,
-    BlogCollectionContextView,
     BlogCollectionBulkExportView,
+    BlogCollectionContextView,
     BlogCollectionDraftView,
     BlogCollectionEntryDetailView,
     BlogCollectionEntryView,
@@ -60,6 +61,9 @@ from ..views.blog_restrictions import (
 from ..views.blog_writing import BlogWritingAgentView
 
 urlpatterns = [
+    path("blog/code-lab/policy/", BlogCodeLabPolicyView.as_view(), name="blog-code-lab-policy"),
+    path("blog/code-lab/capabilities/", BlogCodeLabCapabilitiesView.as_view(), name="blog-code-lab-capabilities"),
+    path("blog/articles/<str:slug>/code-lab/", BlogCodeLabArticlePolicyView.as_view(), name="blog-article-code-lab"),
     path("blog/imports/html/preview/", BlogHtmlImportPreviewView.as_view(), name="blog-html-import-preview"),
     path(
         "blog/imports/html/images/fetch/", BlogHtmlImportImageFetchView.as_view(), name="blog-html-import-image-fetch"

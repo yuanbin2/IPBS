@@ -23,6 +23,9 @@ export interface BlogComment {
 }
 
 export interface BlogArticle {
+  code_lab_available?: boolean;
+  code_lab_mode?: "inherit" | "disabled";
+  code_lab?: import("./code-lab/contracts").ArticleCodeLabPolicy;
   id: number;
   title: string;
   slug: string;
@@ -37,6 +40,7 @@ export interface BlogArticle {
   published_at: string | null;
   publication_version: number;
   pending_revision?: {
+    code_lab_mode?: "inherit" | "disabled";
     id: number;
     base_version: number;
     title: string;
@@ -94,6 +98,7 @@ export interface ApprovalRequest {
 }
 
 export interface BlogDraft {
+  code_lab_mode?: "inherit" | "disabled";
   title: string;
   summary: string;
   cover_image: string;

@@ -7,6 +7,7 @@
  * 公式（$...$ / $$...$$）、mermaid 图表在阅读页可靠渲染。
  */
 import { config } from "md-editor-v3";
+import { markCodeLabFences } from "../code-lab/markdown";
 
 const VENDOR_VDITOR = "/vendor/vditor/dist";
 
@@ -16,6 +17,9 @@ export function configureMarkdownExtensions(): void {
   if (configured) return;
   configured = true;
   config({
+    markdownItPlugins: (plugins, { editorId }) => editorId.startsWith("blog-article-")
+      ? [...plugins, { type: "blog-code-lab", plugin: markCodeLabFences, options: {} }]
+      : plugins,
     editorExtensions: {
       katex: {
         css: `${VENDOR_VDITOR}/js/katex/katex.min.css`,

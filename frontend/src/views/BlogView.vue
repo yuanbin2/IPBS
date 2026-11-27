@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { openScratchpad } from "../features/blog/code-lab/workspace";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import {
   Refresh,
@@ -219,7 +220,7 @@ const libraryArticleCount = computed(() => {
 const draft = ref<BlogDraft>(emptyBlogDraft());
 
 function emptyBlogDraft(): BlogDraft {
-  return { title: "", summary: "", cover_image: "", category: "", tags: [], content: "" };
+  return { title: "", summary: "", cover_image: "", category: "", tags: [], content: "", code_lab_mode: "inherit" };
 }
 
 const noteTemplates = [
@@ -485,7 +486,8 @@ function articleToDraft(article: BlogArticle): BlogDraft {
       cover_image: pending.cover_image,
       category: pending.category,
       tags: normalizeTagList(pending.tags),
-      content: pending.content
+      content: pending.content,
+      code_lab_mode: pending.code_lab_mode || "inherit"
     };
   }
   return {
@@ -494,7 +496,8 @@ function articleToDraft(article: BlogArticle): BlogDraft {
     cover_image: article.cover_image || "",
     category: article.category?.name || "",
     tags: normalizeTagList(article.tags?.map((tag) => tag.name)),
-    content: article.content || ""
+    content: article.content || "",
+    code_lab_mode: article.code_lab_mode || "inherit"
   };
 }
 
@@ -1697,6 +1700,7 @@ const handleEditorUpload = async (files: File[]): Promise<Array<{ url: string; a
                 我的文章
               </el-button>
               <el-button @click="router.push('/blog/collections')">领域目录</el-button>
+              <el-button @click="openScratchpad">代码实验台</el-button>
               <el-button v-if="auth.isAuthenticated" @click="openPrivateNotes()">我的笔记</el-button>
               <el-button v-if="myRestriction?.active" type="warning" plain @click="restrictionDialogOpen = true">评论限制与申诉</el-button>
               <el-button

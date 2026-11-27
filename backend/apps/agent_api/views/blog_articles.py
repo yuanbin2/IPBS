@@ -36,6 +36,7 @@ from ..services.blog import (
     set_article_tags,
     unique_slug,
 )
+from ..services.blog_code_lab import article_policy, enabled_category_ids
 from ..services.blog_media import is_blog_image_name, validate_blog_image
 from .common import approval_required_response, error_response, get_workspace_key, require_roles
 
@@ -69,6 +70,9 @@ class BlogArticleListCreateView(APIView):
     def post(self, request):
         title = str(request.data.get("title", "")).strip()
         content = str(request.data.get("content", "")).strip()
+        code_lab_mode = request.data.get("code_lab_mode", "inherit")
+        if not isinstance(code_lab_mode, str) or code_lab_mode not in {"inherit", "disabled"}:
+            return error_response("实验台文章设置无效", ErrorCode.VALIDATION_ERROR, 400)
         if not title or not content:
             return error_response(
                 "title and content are required", ErrorCode.MISSING_FIELD, status.HTTP_400_BAD_REQUEST
@@ -92,6 +96,7 @@ class BlogArticleListCreateView(APIView):
             summary=str(request.data.get("summary", "")).strip(),
             cover_image=str(request.data.get("cover_image", "")).strip(),
             content=content,
+            code_lab_mode=code_lab_mode,
             category=get_or_create_category(request.data.get("category")),
             status=BlogArticle.Status.DRAFT,
         )
@@ -182,9 +187,10 @@ class BlogArticleDiscoverView(APIView):
         total = articles.count()
         first = (page - 1) * page_size
         items = articles[first : first + page_size]
+        code_lab_categories = enabled_category_ids(get_workspace_key(request))
         return Response(
             {
-                "items": [serialize_article(article) for article in items],
+                "items": [serialize_article(article, code_lab_categories=code_lab_categories) for article in items],
                 "total": total,
                 "page": page,
                 "page_size": page_size,
@@ -341,6 +347,7 @@ class BlogArticleDetailView(APIView):
             include_content=True,
             include_comments=request.query_params.get("include_comments") != "0",
         )
+        payload["code_lab"] = article_policy(article)
         if can_read_private and article.status == BlogArticle.Status.PUBLISHED:
             pending = article.revisions.filter(status=BlogArticleRevision.Status.PENDING).first()
             if pending:
@@ -353,6 +360,7 @@ class BlogArticleDetailView(APIView):
                     "content": pending.content,
                     "category": pending.category.name if pending.category else "",
                     "tags": pending.tags,
+                    "code_lab_mode": pending.code_lab_mode,
                 }
         return Response(payload)
 
@@ -377,6 +385,9 @@ class BlogArticleDetailView(APIView):
 
         title = str(request.data.get("title", article.title)).strip()
         content = str(request.data.get("content", article.content)).strip()
+        code_lab_mode = request.data.get("code_lab_mode", article.code_lab_mode)
+        if not isinstance(code_lab_mode, str) or code_lab_mode not in {"inherit", "disabled"}:
+            return error_response("实验台文章设置无效", ErrorCode.VALIDATION_ERROR, 400)
         if not title or not content or len(title) > 180:
             return error_response("标题或正文无效", ErrorCode.VALIDATION_ERROR, status.HTTP_400_BAD_REQUEST)
 
@@ -403,6 +414,7 @@ class BlogArticleDetailView(APIView):
                 category=category,
                 tags=[str(tag).strip() for tag in raw_tags if str(tag).strip()],
                 submitted_by=context.actor,
+                code_lab_mode=code_lab_mode,
             )
             if fill_default_cover(revision):
                 revision.save(update_fields=["cover_image"])
@@ -448,6 +460,7 @@ class BlogArticleDetailView(APIView):
         if "cover_image" in request.data:
             article.cover_image = str(request.data["cover_image"]).strip()
         article.content = content
+        article.code_lab_mode = code_lab_mode
         if "category" in request.data:
             article.category = get_or_create_category(request.data.get("category"))
         # 只有显式传了空字符串才算"清空封面"；否则用正文首图兜底。

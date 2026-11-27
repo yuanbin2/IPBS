@@ -358,6 +358,7 @@ async function vditorUploadHandler(files: File[]): Promise<Array<{ url: string; 
       </div>
 
       <div class="writer-meta">
+        <el-select :model-value="draft.code_lab_mode || 'inherit'" aria-label="文章实验台设置" @update:model-value="draft.code_lab_mode = $event"><el-option label="代码关联：继承分类设置" value="inherit" /><el-option label="关闭本文代码关联" value="disabled" /></el-select>
         <el-select
           v-model="draft.category"
           filterable

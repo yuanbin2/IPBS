@@ -11,6 +11,7 @@ private-note-media/
 staticfiles/
 node_modules/
 dist/
+code-lab-runtime/public/python/
 backend/frontend_dist/
 .vite/
 .idea/

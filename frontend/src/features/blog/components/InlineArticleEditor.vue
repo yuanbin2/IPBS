@@ -35,7 +35,8 @@ function articleDraft(article: BlogArticle): BlogDraft {
         cover_image: revision.cover_image,
         category: revision.category,
         tags: normalizeTagList(revision.tags),
-        content: revision.content
+        content: revision.content,
+        code_lab_mode: revision.code_lab_mode || "inherit"
       }
     : {
         title: article.title,
@@ -43,7 +44,8 @@ function articleDraft(article: BlogArticle): BlogDraft {
         cover_image: article.cover_image || "",
         category: article.category?.name || "",
         tags: normalizeTagList(article.tags.map((tag) => tag.name)),
-        content: article.content || ""
+        content: article.content || "",
+        code_lab_mode: article.code_lab_mode || "inherit"
       };
 }
 
@@ -263,6 +265,7 @@ defineExpose({ hasUnsavedChanges: () => dirty.value && !submitted, persistDraft 
       <div class="inline-editor-metadata-fields">
         <div class="inline-editor-fields">
           <label>分类<el-input v-model="draft.category" aria-label="编辑文章分类" /></label>
+          <label>本文代码关联<el-select v-model="draft.code_lab_mode" aria-label="编辑文章实验台设置"><el-option label="继承分类设置" value="inherit" /><el-option label="关闭本文代码关联" value="disabled" /></el-select></label>
           <label class="inline-editor-tags-field">
             标签
             <el-select

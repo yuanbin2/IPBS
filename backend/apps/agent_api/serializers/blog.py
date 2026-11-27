@@ -64,6 +64,7 @@ class BlogArticleSerializer(serializers.ModelSerializer):
             "knowledge_document_id",
             "comment_count",
             "content",
+            "code_lab_mode",
             "comments",
         ]
 
@@ -98,10 +99,15 @@ def serialize_tag(instance):
     return ArticleTagSerializer(instance).data
 
 
-def serialize_article(instance, include_content=False, include_comments=True):
-    return BlogArticleSerializer(
+def serialize_article(instance, include_content=False, include_comments=True, code_lab_categories=None):
+    data = BlogArticleSerializer(
         instance, context={"include_content": include_content, "include_comments": include_comments}
     ).data
+    if code_lab_categories is not None:
+        data["code_lab_available"] = (
+            instance.category_id in code_lab_categories and instance.code_lab_mode != "disabled"
+        )
+    return data
 
 
 def serialize_blog_agent_message(instance):

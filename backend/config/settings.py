@@ -34,6 +34,8 @@ def exact_https_origin(value: str) -> bool:
 
 
 LOCAL_MODE = env_bool("BLOG_LOCAL_MODE")
+BLOG_CODE_LAB_AVAILABLE = env_bool("BLOG_CODE_LAB_AVAILABLE", LOCAL_MODE)
+BLOG_CODE_LAB_ORIGIN = os.getenv("BLOG_CODE_LAB_ORIGIN", "http://127.0.0.1:5175" if LOCAL_MODE else "").strip().rstrip("/")
 _LOCAL_SECRET_KEY = "dev-only-change-me-use-at-least-32-bytes"
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", _LOCAL_SECRET_KEY if LOCAL_MODE else "").strip()
 if LOCAL_MODE and len(SECRET_KEY) < 32:

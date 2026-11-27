@@ -39,6 +39,10 @@ def article_publication_fingerprint(article: BlogArticle) -> str:
         "status": article.status,
         "publication_version": article.publication_version,
     }
+    # Preserve hashes of pre-migration inherit-mode approvals. A disabled mode
+    # changes the fingerprint and can never reuse an inherit-mode approval.
+    if article.code_lab_mode != "inherit":
+        snapshot["code_lab_mode"] = article.code_lab_mode
     return hashlib.sha256(json.dumps(snapshot, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 

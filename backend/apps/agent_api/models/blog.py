@@ -34,6 +34,10 @@ class ArticleTag(models.Model):
 
 
 class BlogArticle(models.Model):
+    class CodeLabMode(models.TextChoices):
+        INHERIT = "inherit", "Inherit category"
+        DISABLED = "disabled", "Disabled"
+
     class Status(models.TextChoices):
         DRAFT = "draft", "Draft"
         PUBLISHED = "published", "Published"
@@ -47,6 +51,7 @@ class BlogArticle(models.Model):
     summary = models.TextField(blank=True)
     cover_image = models.TextField(blank=True, default="")
     content = models.TextField()
+    code_lab_mode = models.CharField(max_length=12, choices=CodeLabMode.choices, default=CodeLabMode.INHERIT)
     category = models.ForeignKey(
         ArticleCategory,
         related_name="articles",
@@ -89,6 +94,7 @@ class BlogArticleRevision(models.Model):
     summary = models.TextField(blank=True)
     cover_image = models.TextField(blank=True)
     content = models.TextField()
+    code_lab_mode = models.CharField(max_length=12, choices=BlogArticle.CodeLabMode.choices, default="inherit")
     category = models.ForeignKey(ArticleCategory, on_delete=models.SET_NULL, null=True, blank=True)
     tags = models.JSONField(default=list)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
@@ -98,6 +104,30 @@ class BlogArticleRevision(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-id"]
+
+
+def default_code_lab_languages():
+    return ["python", "javascript"]
+
+
+class BlogCodeLabPolicy(models.Model):
+    workspace_key = models.CharField(max_length=80, unique=True)
+    enabled = models.BooleanField(default=False)
+    languages = models.JSONField(default=default_code_lab_languages)
+    default_language = models.CharField(max_length=12, default="python")
+    version = models.PositiveIntegerField(default=0)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class BlogCodeLabCategoryRule(models.Model):
+    policy = models.ForeignKey(BlogCodeLabPolicy, related_name="category_rules", on_delete=models.CASCADE)
+    category = models.ForeignKey(ArticleCategory, on_delete=models.CASCADE)
+    languages = models.JSONField(default=list)
+    default_language = models.CharField(max_length=12)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["policy", "category"], name="unique_code_lab_category")]
 
 
 class PrivateNote(models.Model):

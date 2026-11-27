@@ -1,5 +1,6 @@
 import { defineStore } from "pinia";
 import { authPost, clearAccessToken, getAccessToken, refreshAccessToken, setAccessToken } from "../api/client";
+import { clearCodeDrafts } from "../features/blog/code-lab/sessionDraft";
 
 interface AuthSession {
   actor: string;
@@ -68,6 +69,7 @@ export const useAuthStore = defineStore("auth", {
       }
     },
     clearLocalSession() {
+      if (this.token || this.session.authenticated) clearCodeDrafts();
       clearAccessToken();
       this.token = "";
       this.session = { ...emptySession };

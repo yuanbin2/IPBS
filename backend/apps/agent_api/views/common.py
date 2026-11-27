@@ -721,8 +721,9 @@ def execute_approval_request(approval: ApprovalRequest) -> str:
                 article.summary = revision.summary
                 article.cover_image = revision.cover_image
                 article.content = revision.content
+                article.code_lab_mode = revision.code_lab_mode
                 article.category = revision.category
-                article.save(update_fields=["title", "summary", "cover_image", "content", "category", "updated_at"])
+                article.save(update_fields=["title", "summary", "cover_image", "content", "category", "code_lab_mode", "updated_at"])
                 set_article_tags(article, revision.tags)
             # 发布兜底：封面为空时用正文第一张图片（修订版同样适用）。
             if fill_default_cover(article):

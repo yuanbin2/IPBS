@@ -31,7 +31,7 @@ $env:BLOG_LOCAL_MODE = 'true'
 npm --prefix frontend run dev -- --host 127.0.0.1 --port 5174 --strictPort
 ```
 
-`frontend` 单独运行 `npm run dev` 的默认端口是 5173，默认 API 代理目标为 8000；需要本地完整博客时优先使用 `restart.bat` / `restart.sh`，或按上面命令显式设置匹配端口与代理。
+`frontend` 单独运行 `npm run dev` 的默认端口是 5173，默认 API 代理目标为本地 Django 的 8001；也可通过 `VITE_API_PROXY_TARGET` 显式覆盖。需要本地完整博客时优先使用 `restart.bat` / `restart.sh`。
 
 ## Docker Compose
 
@@ -79,5 +79,7 @@ npm --prefix frontend run test:e2e -- e2e/screenshot-handoff.spec.ts
 具体浏览器安装、服务启动与单个测试筛选见[文档索引](docs/README.md)。合成样本回归不代表真实网页识别率或生产部署验收。
 
 ## 文档入口
+
+代码实验台：安装 `code-lab-runtime` 依赖后，运行 `npm --prefix frontend run dev:code-lab`，访问 `http://127.0.0.1:5176/blog/tools/code-lab` 使用自由练习与 Python/JavaScript 函数、类等模板；单次执行上限 10 秒。博客任意页面均可打开，无需正文代码或分类。运行总开关及语言由 admin 配置，分类/单篇开关仅控制正文代码关联；浏览器运行不提供硬内存配额。详见[运行域说明](code-lab-runtime/README.md)与[SDD 任务/验收记录](docs/specs/blog-code-lab/tasks.md)。
 
 从[文档索引](docs/README.md)进入当前使用/开发文档、API、架构、数据库、部署与测试、进行中的设计和历史资料。扩展、长截图 OCR、私有图片、HTML 导入、领域目录和各测试入口均有专门链接。

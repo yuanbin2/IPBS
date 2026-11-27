@@ -88,6 +88,7 @@ function excerpt(text: string, maxLen = 150): string {
       <div class="card-body">
         <div class="card-kicker">
           <span class="card-category">{{ article.category?.name || "未分类" }}</span>
+          <span v-if="article.code_lab_available" class="card-code-lab">可在线运行</span>
           <span v-if="article.knowledge_document_id" class="meta-kb">已收录知识库</span>
         </div>
         <h2 class="card-title">{{ article.title }}</h2>
@@ -139,5 +140,6 @@ function excerpt(text: string, maxLen = 150): string {
 </template>
 
 <style scoped>
+.card-code-lab { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid #cfdfd5; border-radius: 4px; background: #edf6ef; color: #286348; font-size: 12px; line-height: 1.5; }
 .article-pagination { display: flex; justify-content: center; align-items: center; gap: 16px; padding: 28px 12px; }
 </style>
