@@ -38,8 +38,8 @@ export class WebClipError extends Error {
     this.code = code;
   }
 }
-/** 本地调试站点：构建时登记；生产域名未确定前不预置。 */
-export const DEFAULT_TARGET_ORIGINS = ["http://127.0.0.1:8001", "http://127.0.0.1:5173", "http://127.0.0.1:5174"];
+/** 允许的博客地址：本地调试站点 + 云服务器部署站；生产域名确定后替换 IP 项。 */
+export const DEFAULT_TARGET_ORIGINS = ["http://127.0.0.1:8001", "http://127.0.0.1:5173", "http://127.0.0.1:5174", "http://82.157.69.165"];
 
 
 export function utf8ByteLength(value) {
