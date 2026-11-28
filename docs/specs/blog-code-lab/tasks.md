@@ -128,3 +128,9 @@ $env:BLOG_LOCAL_MODE = 'true'
 | 2026-11-26 | V2 本地实施 T15–T21，用户指定 10 秒执行上限 | 新增 workspace 能力/语言迁移、单一共享宿主与独立路由、两语言 8 个模板、独立草稿/来源与覆盖保护；更新设置/文案/说明和协议版本 | 后端 `test_blog_code_lab test_blog test_blog_settings --settings=config.settings_security_test`；前端 `test:unit`、`build:check`、`test:e2e:code-lab`；运行域构建/tsc、Ruff、makemigrations/diff 检查；Windows/Edge/SQLite | 后端 **71/71**、前端 **183/183**、最终完整专项浏览器 **15/15** 通过（1.8m）。6 秒 JS 程序成功，死循环约 10 秒终止；8 个模板使用真实 WASM。首页/分类/无代码文章/独立页、自由/文章缓冲、运行中替换取消/确认及四种宽度通过。SQLite 备份 `.run/db-before-code-lab-v2.sqlite3` 后应用 0052；实际 5176 代理能力 API 200 且 execution_ms=10000；构建/类型/Ruff/diff 通过 | 未自动改变管理员启用状态；当前有效 workspace 策略沿用。完整故障/竞态、旧发布版本主动恢复、人工无障碍、PG 并发及正式部署仍按矩阵待验；构建有 >500kB 分包提示，不作为完成性能验收。日志 `.run/code-lab-v2-*.log`，截图 `frontend/test-results/code-lab-v2-{workspace,mobile}.png` |
 
 规格变更记录：初稿默认以浏览器 Python/JS 为首期；更多语言、完整 Node.js 和严格资源隔离需新规格。若 P0 证明当前运行时不适用，应记录失败结果并修改 D02/D03，不把失败验证删除。
+
+### 2026-11-27：运行服务启动遗漏修复
+
+用户反馈实验台不能执行。实际检查发现 Django 8001/8002 和 Vite 5174/5177 正常，执行运行域 5175 与旧预览 5176 未监听；各能力接口仍启用，故根因为运行服务退出而非策略关闭。恢复运行域及 5176 后，使用未 mock 的实际页面/能力接口，在 5174、5177、5176 分别运行 Python `print(6 * 7)` 和 JavaScript `console.log(6 * 7)`，六次均输出 42。
+
+修复：新增 `scripts/ensure-code-lab-runtime.ps1` 构建/后台启动/健康检查/精确来源配置与日志/PID 记录；接入 `restart-local.ps1`，前端回退不再占用 5175；`start.bat` 安装独立运行域依赖；`dev:code-lab` 增加启动就绪检查并指向正式练习页。托管运行域复用检查、PowerShell 语法解析、Node 语法及 diff 检查通过。本次未重启完整 Django/Vite 组合以免中断用户现有窗口，因此完整 restart.bat 端到端重启未另行执行；实际服务恢复和双语言执行已验证。

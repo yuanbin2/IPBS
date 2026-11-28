@@ -89,7 +89,8 @@ if (-not (Wait-PortReleased 8001)) {
     Write-Warning "Port 8001 is still occupied by another process; backend will use port $backendPort instead."
 }
 if (-not (Wait-PortReleased 5174)) {
-    $frontendPort = Select-FreePort 5175 5184
+    # 5175 belongs to the independent Code Lab runtime, never the blog frontend.
+    $frontendPort = Select-FreePort 5176 5184
     Write-Warning "Port 5174 is still occupied by another process; frontend will use port $frontendPort instead."
 }
 
@@ -134,6 +135,9 @@ try {
     if (-not $ready) {
         throw "Startup health checks failed. See $runDir\backend.stderr.log and frontend.stderr.log."
     }
+    # The execution service has its own persistent process/logs. Starting only
+    # Vite and Django leaves an editable panel with no engine behind it.
+    & (Join-Path $PSScriptRoot 'ensure-code-lab-runtime.ps1') -ParentOrigins @($frontendUrl, 'http://127.0.0.1:5174', 'http://127.0.0.1:5176', 'http://127.0.0.1:5177', 'http://127.0.0.1:8001', $backendUrl)
 } catch {
     if ($backendProcess) { Stop-Process -Id $backendProcess.Id -Force -ErrorAction SilentlyContinue }
     if ($frontendProcess) { Stop-Process -Id $frontendProcess.Id -Force -ErrorAction SilentlyContinue }

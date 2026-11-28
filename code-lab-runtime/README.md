@@ -4,6 +4,10 @@
 
 ## 本地开发
 
+日常使用项目根目录的 `restart.bat`：现在会启动/复用独立运行服务（5175），并记录 `.run/code-lab-runtime.pid.json` 及 stdout/stderr 日志。`start.bat` 会安装运行域依赖后走同一启动流程。前端端口回退跳过 5175，避免占用运行域。新前端来源需要加入精确允许列表时，仅重启身份核验匹配的托管运行进程。
+
+若博客能打开但代码一直显示加载中，先检查 `http://127.0.0.1:5175/config.json`；服务未启动时可从仓库根目录运行 `powershell -ExecutionPolicy Bypass -File scripts/ensure-code-lab-runtime.ps1`，然后重新运行代码。模板/编辑可用不代表执行服务正在运行；独立运行域需与 Django/Vite 一起保持启动。
+
 在仓库根目录安装一次运行域依赖：`npm --prefix code-lab-runtime ci --ignore-scripts`。前端依赖按项目原流程安装。随后：
 
 ```powershell

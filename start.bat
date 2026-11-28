@@ -31,6 +31,8 @@ call npm --prefix frontend install --no-audit --no-fund
 if errorlevel 1 exit /b 1
 call npm --prefix frontend run build
 if errorlevel 1 exit /b 1
+call npm --prefix code-lab-runtime ci --ignore-scripts --no-audit --no-fund
+if errorlevel 1 exit /b 1
 
 echo [4/4] Starting backend and frontend...
 rem restart.bat delegates to scripts\restart-local.ps1, which runs migrations,
