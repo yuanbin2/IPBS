@@ -36,7 +36,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     # 旧版本可能曾将私有笔记图片放在公开 MEDIA_ROOT/private-notes。
     # 即使尚未运行搬迁命令，也不能让 DEBUG static() 直接读取它们。
-    re_path(r"(?i)^media/private-notes(?:/|$).*$", deny_legacy_private_media),
+    re_path(r"^[Mm]edia/[Pp]rivate-[Nn]otes(?:/|$).*$", deny_legacy_private_media),
     # Stable legacy /media/blog/... URLs now pass through a strict public-image
     # allowlist and the configured private storage backend in every environment.
     re_path(

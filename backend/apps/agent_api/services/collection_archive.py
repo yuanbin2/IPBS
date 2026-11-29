@@ -541,8 +541,13 @@ def apply_import(
     owner,
     workspace_key: str,
     conflict: str = CONFLICT_SKIP,
+    actor: str | None = None,
 ) -> dict:
-    """按 manifest 重建领域；整体在一个事务里，失败即全部回滚。"""
+    """按 manifest 重建领域；整体在一个事务里，失败即全部回滚。
+
+    actor 为导入操作者用户名：提供时会为导入的每篇草稿文章自动创建
+    发布审批请求（B-076），管理员在审批队列批准后即公开发布。
+    """
     if conflict not in CONFLICT_CHOICES:
         raise ArchiveError("冲突策略无效", code="bad_conflict")
 
@@ -696,6 +701,40 @@ def apply_import(
                     defaults={"enabled": bool(raw_rule.get("enabled", True))},
                 )
                 rules_created += 1
+
+            # B-076: 导入的文章自动进入发布审批队列；重复导入会替代旧的待审批记录。
+            # 仅覆盖草稿（复用的同名草稿也算），已发布/已归档文章不重复送审。
+            if actor:
+                from ..models import ApprovalRequest
+                from .blog import article_publication_fingerprint
+
+                for article in {a.slug: a for a in article_by_slug.values()}.values():
+                    if article.status != BlogArticle.Status.DRAFT:
+                        continue
+                    ApprovalRequest.objects.filter(
+                        action=ApprovalRequest.Action.PUBLISH_BLOG_ARTICLE,
+                        payload__article_slug=article.slug,
+                        status=ApprovalRequest.Status.PENDING,
+                        workspace_key=workspace_key,
+                    ).update(
+                        status=ApprovalRequest.Status.REJECTED,
+                        result="领域导入重新提交了发布审批，此审批已被替代。",
+                    )
+                    ApprovalRequest.objects.create(
+                        action=ApprovalRequest.Action.PUBLISH_BLOG_ARTICLE,
+                        workspace_key=workspace_key,
+                        title=f"发布博客：{article.title}",
+                        description=f"用户 {actor} 通过领域导入提交发布；批准后文章将公开发布。",
+                        payload={
+                            "article_slug": article.slug,
+                            "article_id": article.id,
+                            "title": article.title,
+                            "author_name": actor,
+                            "add_to_knowledge_base": False,
+                            "article_fingerprint": article_publication_fingerprint(article),
+                        },
+                        requester=actor,
+                    )
 
             result["collections"].append(
                 {

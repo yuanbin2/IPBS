@@ -1112,7 +1112,14 @@ class BlogCollectionImportView(APIView):
                 return Response({"mode": "preview", **plan_import(payload, files, workspace_key=workspace_key, owner=user)})
             if mode != "apply":
                 return error_response("mode 只能是 preview 或 apply", ErrorCode.VALIDATION_ERROR, status.HTTP_400_BAD_REQUEST)
-            result = apply_import(payload, files, owner=user, workspace_key=workspace_key, conflict=conflict)
+            result = apply_import(
+                payload,
+                files,
+                owner=user,
+                workspace_key=workspace_key,
+                conflict=conflict,
+                actor=(getattr(user, "username", "") or str(user)),
+            )
         except ArchiveError as exc:
             return error_response(str(exc), ErrorCode.VALIDATION_ERROR, exc.http_status)
         return Response({"mode": "apply", "conflict": conflict, **result}, status=status.HTTP_201_CREATED)
