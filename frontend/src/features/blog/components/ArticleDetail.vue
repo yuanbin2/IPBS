@@ -64,7 +64,12 @@ const themeStore = useThemeStore();
 const articleThemeRef = ref<HTMLElement>();
 const readingProgress = ref(0);
 const codeLabReading = ref(false);
-const inlineEditing = computed(() => Boolean(props.canEdit && props.draftOwner && !codeLabReading.value));
+const isMobileViewport = ref(typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches);
+const mobileEditRequested = ref(false);
+// B-079: 移动端默认只读查看（inline 编辑器工具条多行挤压正文），点「编辑本文」显式进入。
+const inlineEditing = computed(
+  () => Boolean(props.canEdit && props.draftOwner && !codeLabReading.value && (!isMobileViewport.value || mobileEditRequested.value)),
+);
 const outlineHeadings = computed(() => inlineEditing.value ? editorHeadings.value : headings.value);
 const inlineEditorRef = ref<InstanceType<typeof InlineArticleEditor>>();
 const editorDirty = ref(false);
@@ -929,6 +934,9 @@ defineExpose({ confirmLeave: leaveEditor });
                 @onRemount="scheduleCodeActions"
                 class="article-content blog-md-preview"
               />
+            </div>
+            <div v-if="isMobileViewport && canEdit && draftOwner" class="mobile-edit-entry">
+              <el-button type="primary" plain @click="mobileEditRequested = true">编辑本文</el-button>
             </div>
           </template>
           <InlineArticleEditor
