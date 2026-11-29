@@ -1372,4 +1372,14 @@ onBeforeUnmount(() => {
   .parent-select, .category-select, .filter-input { width: 100%; max-width: none; }
   .scroll-box { max-height: 260px; }
 }
+
+/* B-079 移动端适配 */
+@media (max-width: 768px) {
+  .manager-page { padding: var(--space-4) 12px; height: auto; min-height: var(--page-available-height); }
+  .manager-create { grid-template-columns: 1fr; }
+  .manager-create > * { width: 100%; }
+  .manager-list { padding: 12px; overflow-x: auto; }
+  .manager-table { min-width: 620px; }
+  .manager-table th, .manager-table td { padding: 10px 8px; white-space: nowrap; }
+}
 </style>

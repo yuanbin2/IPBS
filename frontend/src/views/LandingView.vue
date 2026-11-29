@@ -667,4 +667,11 @@ function goToBlog() {
     padding: 12px 20px;
   }
 }
+
+/* B-079 移动端适配 */
+@media (max-width: 768px) {
+  .landing-page > * { padding-left: 16px; padding-right: 16px; }
+  [class*="hero"] { padding-top: 48px; padding-bottom: 56px; }
+  [class*="hero"] h1, [class*="hero"] h2 { font-size: 28px; line-height: 1.3; }
+}
 </style>

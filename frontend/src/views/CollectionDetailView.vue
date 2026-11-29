@@ -639,4 +639,13 @@ onMounted(() => {
   .tag-filter { width: 100%; }
   .tree-toggle { display: inline-flex; }
 }
+
+/* B-079 移动端适配：目录树 + 正文两栏 → 单列（树在上限高滚动） */
+@media (max-width: 768px) {
+  .collection-read { padding: var(--space-3) 12px; }
+  .collection-read-body { grid-template-columns: 1fr; gap: 10px; }
+  .collection-tree { max-height: 42vh; border-right: none; border-bottom: 1px dashed var(--color-border); padding: 0 0 10px; }
+  .tag-filter { width: 100%; }
+  .collection-main { padding-right: 0; }
+}
 </style>
