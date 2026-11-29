@@ -230,7 +230,7 @@ class PublicBlogAgent:
     @staticmethod
     def _is_full_article_request(question: str) -> bool:
         normalized = question.lower()
-        return any(
+        if any(
             phrase in normalized
             for phrase in [
                 "讲了什么",
@@ -246,7 +246,16 @@ class PublicBlogAgent:
                 "全文总结",
                 "梳理这篇",
             ]
-        )
+        ):
+            return True
+        # B-081: 组合规则——「总结/介绍/概括 + 文章」同现即视为全文精读请求，
+        # 覆盖「总结一下那篇讲秒杀的文章」这类不在固定短语表里的自然问法。
+        # 误伤无害：触发后编号/标题/txt2sql 均不命中时返回 None，落回普通检索路径。
+        if "文章" in normalized and any(
+            word in normalized for word in ["总结", "介绍", "概括", "梳理"]
+        ):
+            return True
+        return False
 
     @staticmethod
     def _normalize_title(value: str) -> str:
