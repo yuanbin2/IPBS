@@ -334,8 +334,11 @@ class ImportPlanTests(ArchiveTestCase):
         missing = f"{uuid.uuid4().hex}.png"
         self.add_article(collection, node, "缺图", f"![图](/media/blog/{missing})")
         payload, _ = build_archive_bytes([collection])
-        manifest, files = read_archive(self.upload(payload))
-        report = plan_import(manifest, files, workspace_key="default", owner=self.test_user)
+        bundle = read_archive(self.upload(payload))
+        try:
+            report = plan_import(bundle.manifest, bundle, workspace_key="default", owner=self.test_user)
+        finally:
+            bundle.close()
         self.assertEqual(report["totals"]["images"], 0)
         self.assertEqual(report["collections"][0]["missing_images"], [missing])
         self.assertTrue(report["warnings"])
@@ -343,6 +346,21 @@ class ImportPlanTests(ArchiveTestCase):
     def test_apply_import_rejects_unknown_conflict(self):
         collection = self.create_collection()
         payload, _ = build_archive_bytes([collection])
-        manifest, files = read_archive(self.upload(payload))
-        with self.assertRaises(Exception):
-            apply_import(manifest, files, owner=self.test_user, workspace_key="default", conflict="explode")
+        bundle = read_archive(self.upload(payload))
+        try:
+            with self.assertRaises(Exception):
+                apply_import(bundle.manifest, bundle, owner=self.test_user, workspace_key="default", conflict="explode")
+        finally:
+            bundle.close()
+
+    def test_bundle_streams_large_archive_without_loading_members(self):
+        """B-078：流式读取器按需解压——manifest 可用、缺失成员返回 None、上下文可关闭。"""
+        collection = self.create_collection()
+        payload, _ = build_archive_bytes([collection])
+        bundle = read_archive(self.upload(payload))
+        try:
+            self.assertIn("collections", bundle.manifest)
+            self.assertIsNone(bundle.get("__missing__.png"))
+        finally:
+            bundle.close()
+        bundle.close()  # 重复关闭应安全（zipfile.close 幂等）

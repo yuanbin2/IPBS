@@ -263,7 +263,7 @@ const visibleCollections = computed(() => {
 
 // 归档传输状态只在 composable 中持有；列表刷新沿用页面的 loadList。
 const {
-  exportBusy, importDialog, importFile, importPlan, importConflict, importBusy, importApplying,
+  exportBusy, importDialog, importFiles, importProgress, importPlan, importConflict, importBusy, importApplying,
   selectedCount, allVisibleSelected, importSummary, isSelected, toggleSelect, toggleSelectAll,
   exportOne, exportSelected, openImportDialog, pickImportFile, applyImport,
 } = useCollectionArchiveTransfer(visibleCollections, loadList);
@@ -1248,7 +1248,8 @@ onBeforeUnmount(() => {
     <CollectionArchiveDialog
       v-model:open="importDialog"
       v-model:conflict="importConflict"
-      :file="importFile"
+      :files="importFiles"
+      :progress="importProgress"
       :plan="importPlan"
       :busy="importBusy"
       :applying="importApplying"

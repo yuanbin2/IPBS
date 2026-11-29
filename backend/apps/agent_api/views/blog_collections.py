@@ -1102,19 +1102,25 @@ class BlogCollectionImportView(APIView):
             return error_response("请选择导出的 zip 包", ErrorCode.MISSING_FIELD, status.HTTP_400_BAD_REQUEST)
         if upload.size and upload.size > MAX_ARCHIVE_BYTES:
             return error_response(
-                "压缩包不能超过 200 MiB", ErrorCode.VALIDATION_ERROR, status.HTTP_413_REQUEST_ENTITY_TOO_LARGE
+                f"压缩包不能超过 {MAX_ARCHIVE_BYTES // (1024 * 1024)} MiB",
+                ErrorCode.VALIDATION_ERROR,
+                status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
             )
         mode = str(request.data.get("mode", "preview")).strip().lower()
         conflict = str(request.data.get("conflict", CONFLICT_SKIP)).strip().lower()
         try:
-            payload, files = read_archive(upload)
+            bundle = read_archive(upload)
+        except ArchiveError as exc:
+            return error_response(str(exc), ErrorCode.VALIDATION_ERROR, exc.http_status)
+        try:
+            payload = bundle.manifest
             if mode == "preview":
-                return Response({"mode": "preview", **plan_import(payload, files, workspace_key=workspace_key, owner=user)})
+                return Response({"mode": "preview", **plan_import(payload, bundle, workspace_key=workspace_key, owner=user)})
             if mode != "apply":
                 return error_response("mode 只能是 preview 或 apply", ErrorCode.VALIDATION_ERROR, status.HTTP_400_BAD_REQUEST)
             result = apply_import(
                 payload,
-                files,
+                bundle,
                 owner=user,
                 workspace_key=workspace_key,
                 conflict=conflict,
@@ -1122,4 +1128,6 @@ class BlogCollectionImportView(APIView):
             )
         except ArchiveError as exc:
             return error_response(str(exc), ErrorCode.VALIDATION_ERROR, exc.http_status)
+        finally:
+            bundle.close()
         return Response({"mode": "apply", "conflict": conflict, **result}, status=status.HTTP_201_CREATED)

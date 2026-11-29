@@ -12,7 +12,9 @@ export function useCollectionArchiveTransfer(
   const selectedIds = ref<string[]>([]);
   const exportBusy = ref(false);
   const importDialog = ref(false);
-  const importFile = ref<File | null>(null);
+  // B-078 批量导入：支持一次选择多个压缩包，确认后按顺序逐包导入（每包独立事务）。
+  const importFiles = ref<File[]>([]);
+  const importProgress = ref("");
   const importPlan = ref<ImportPlan | null>(null);
   const importConflict = ref<ImportConflict>("skip");
   const importBusy = ref(false);
@@ -69,26 +71,31 @@ export function useCollectionArchiveTransfer(
   }
 
   function openImportDialog(): void {
-    importFile.value = null;
+    importFiles.value = [];
     importPlan.value = null;
     importConflict.value = "skip";
     importDialog.value = true;
   }
   function pickImportFile(event: Event): void {
-    const file = (event.target as HTMLInputElement).files?.[0] ?? null;
-    const check = validateArchiveFile(file);
-    if (!check.ok) {
-      importFile.value = null;
-      importPlan.value = null;
-      if (file) ElMessage.error(check.reason);
-      return;
+    const picked = Array.from((event.target as HTMLInputElement).files ?? []);
+    const accepted: File[] = [];
+    for (const file of picked) {
+      const check = validateArchiveFile(file);
+      if (!check.ok) {
+        ElMessage.error(`${file.name}：${check.reason}`);
+        continue;
+      }
+      accepted.push(file);
     }
-    importFile.value = file;
-    importPlan.value = null;
-    void previewImport();
+    importFiles.value = accepted;
+    // 单包保留预览体验；多包跳过预览、确认后顺序导入。
+    importPlan.value = accepted.length === 1 ? null : null;
+    if (accepted.length === 1) {
+      void previewImport();
+    }
   }
   async function previewImport(): Promise<void> {
-    const file = importFile.value;
+    const file = importFiles.value[0] ?? null;
     const check = validateArchiveFile(file);
     if (!file || !check.ok) { ElMessage.error(check.reason || "请选择导出的压缩包"); return; }
     importBusy.value = true;
@@ -102,29 +109,49 @@ export function useCollectionArchiveTransfer(
     }
   }
   async function applyImport(): Promise<void> {
-    const file = importFile.value;
-    const check = validateArchiveFile(file);
-    if (!file || !check.ok) { ElMessage.error(check.reason || "请选择导出的压缩包"); return; }
+    const files = importFiles.value;
+    if (!files.length) { ElMessage.error("请选择导出的压缩包"); return; }
     importApplying.value = true;
+    let domainCount = 0;
+    let articleTotal = 0;
+    let imageTotal = 0;
+    const failures: string[] = [];
     try {
-      const payload = await uploadCollectionArchive(file, "apply", importConflict.value) as ImportResult;
-      const created = countImported(payload.collections);
-      const skipped = (payload.collections?.length ?? 0) - created;
-      ElMessage.success(
-        `已导入 ${created} 个领域（${payload.totals?.articles ?? 0} 篇文章、${payload.totals?.images ?? 0} 张图片）` +
-        (skipped ? `，跳过 ${skipped} 个已存在的领域` : ""),
-      );
+      // 顺序逐包导入：每包独立事务，失败不影响后续包；内存占用为单包级别（B-078）。
+      for (const [index, file] of files.entries()) {
+        importProgress.value = `${index + 1}/${files.length}`;
+        try {
+          const payload = await uploadCollectionArchive(file, "apply", importConflict.value) as ImportResult;
+          domainCount += countImported(payload.collections);
+          articleTotal += payload.totals?.articles ?? 0;
+          imageTotal += payload.totals?.images ?? 0;
+        } catch (cause) {
+          failures.push(`${file.name}：${cause instanceof Error ? cause.message : "导入失败"}`);
+        }
+      }
+      if (files.length > 1) {
+        if (failures.length) {
+          ElMessage.warning(`批量导入完成：成功 ${domainCount} 个领域；${failures.length} 个包失败 —— ${failures.join("；")}`);
+        } else {
+          ElMessage.success(`批量导入完成：${files.length} 个包全部成功，共 ${domainCount} 个领域（${articleTotal} 篇文章、${imageTotal} 张图片）`);
+        }
+      } else if (failures.length) {
+        ElMessage.error(failures[0]);
+      } else {
+        ElMessage.success(
+          `已导入 ${domainCount} 个领域（${articleTotal} 篇文章、${imageTotal} 张图片）`,
+        );
+      }
       importDialog.value = false;
       selectedIds.value = [];
       await reloadCollections();
-    } catch (cause) {
-      ElMessage.error(cause instanceof Error ? cause.message : "导入失败");
     } finally {
       importApplying.value = false;
+      importProgress.value = "";
     }
   }
   return {
-    selectedIds, exportBusy, importDialog, importFile, importPlan, importConflict, importBusy,
+    selectedIds, exportBusy, importDialog, importFiles, importProgress, importPlan, importConflict, importBusy,
     importApplying, selectedCount, allVisibleSelected, importSummary, isSelected, toggleSelect,
     toggleSelectAll, exportOne, exportSelected, openImportDialog, pickImportFile, applyImport,
   };

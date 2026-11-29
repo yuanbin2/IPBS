@@ -52,7 +52,7 @@ IMAGE_DIR = "images"
 ARTICLE_IMAGE_PREFIX = "../images/"
 
 # 导入侧防护：压缩包本身与解压后的总体规模都要设上限。
-MAX_ARCHIVE_BYTES = 200 * 1024 * 1024
+MAX_ARCHIVE_BYTES = 500 * 1024 * 1024  # B-078: 流式解压后内存峰值为单成员级，上限随磁盘余量放宽
 MAX_ARCHIVE_FILES = 2000
 MAX_MANIFEST_BYTES = 4 * 1024 * 1024
 MAX_UNCOMPRESSED_RATIO = 200
@@ -386,17 +386,24 @@ def parse_manifest(raw: bytes) -> dict:
     return payload
 
 
-def read_archive(upload) -> tuple[dict, dict[str, bytes]]:
-    """校验并读入上传的 zip，返回 (manifest, {包内路径: 字节})。"""
-    raw = upload.read()
-    if len(raw) > MAX_ARCHIVE_BYTES:
-        raise ArchiveError("压缩包不能超过 200 MiB", code="archive_too_large", http_status=413)
+def read_archive(upload) -> "ArchiveBundle":
+    """校验上传的 zip 并返回流式读取器（B-078：不再把整包读入内存）。
+
+    内存峰值从「整包大小」降到「单个最大成员」，大包导入不受内存墙约束。
+    调用方负责在 finally 中调用 bundle.close() 释放底层文件句柄。
+    """
+    upload_size = getattr(upload, "size", 0) or 0
+    if upload_size > MAX_ARCHIVE_BYTES:
+        raise ArchiveError(
+            f"压缩包不能超过 {MAX_ARCHIVE_BYTES // (1024 * 1024)} MiB", code="archive_too_large", http_status=413
+        )
     try:
-        archive = zipfile.ZipFile(io.BytesIO(raw))
-    except zipfile.BadZipFile:
+        archive = zipfile.ZipFile(upload)
+    except (zipfile.BadZipFile, ValueError):
         raise ArchiveError("文件不是有效的 zip 压缩包", code="bad_archive") from None
 
-    with archive:
+    members: dict[str, zipfile.ZipInfo] = {}
+    try:
         members = _safe_member_paths(archive)
         if len(members) > MAX_ARCHIVE_FILES:
             raise ArchiveError(
@@ -407,13 +414,38 @@ def read_archive(upload) -> tuple[dict, dict[str, bytes]]:
             raise ArchiveError("压缩包解压后体积异常", code="archive_too_large", http_status=413)
         if MANIFEST_NAME not in members:
             raise ArchiveError("压缩包缺少 manifest.json", code="bad_manifest")
-        files: dict[str, bytes] = {}
-        for path, info in members.items():
-            data = archive.read(info)
-            if len(data) > MAX_IMAGE_BYTES and path.startswith(IMAGE_DIR):
-                raise ArchiveError(f"{path} 超过单张图片大小上限", code="image_too_large", http_status=413)
-            files[path] = data
-    return parse_manifest(files.pop(MANIFEST_NAME)), files
+        manifest = parse_manifest(archive.read(members[MANIFEST_NAME]))
+    except Exception:
+        archive.close()
+        raise
+    return ArchiveBundle(manifest, members, archive)
+
+
+class ArchiveBundle:
+    """流式 zip 包读取器：manifest 已解析，其余成员按需解压。
+
+    兼容旧 dict 协议：`path in bundle`（存在性检查，plan 阶段使用）
+    与 `bundle.get(path)`（按需读取单成员，apply 阶段使用）。
+    """
+
+    def __init__(self, manifest: dict, members: dict[str, zipfile.ZipInfo], archive: zipfile.ZipFile):
+        self.manifest = manifest
+        self._members = members
+        self._archive = archive
+
+    def __contains__(self, path: object) -> bool:
+        return path in self._members
+
+    def get(self, path: str) -> bytes | None:
+        info = self._members.get(path)
+        if info is None:
+            return None
+        if info.file_size > MAX_IMAGE_BYTES and path.startswith(IMAGE_DIR):
+            raise ArchiveError(f"{path} 超过单张图片大小上限", code="image_too_large", http_status=413)
+        return self._archive.read(info)
+
+    def close(self) -> None:
+        self._archive.close()
 
 
 def _rewrite_imported_text(text: str, mapping: dict[str, str]) -> str:
@@ -485,7 +517,7 @@ def _unique_slug(model, candidate: str, workspace_key: str, *, owner=None) -> st
     return f"{base}-{uuid.uuid4().hex[:8]}"
 
 
-def plan_import(payload: dict, files: dict[str, bytes], *, workspace_key: str, owner=None) -> dict:
+def plan_import(payload: dict, files: "ArchiveBundle", *, workspace_key: str, owner=None) -> dict:
     """只读预演：统计将要创建/复用/跳过的对象，不写任何数据。"""
     report: dict = {
         "collections": [],
@@ -536,7 +568,7 @@ def plan_import(payload: dict, files: dict[str, bytes], *, workspace_key: str, o
 
 def apply_import(
     payload: dict,
-    files: dict[str, bytes],
+    files: "ArchiveBundle",
     *,
     owner,
     workspace_key: str,
@@ -545,6 +577,7 @@ def apply_import(
 ) -> dict:
     """按 manifest 重建领域；整体在一个事务里，失败即全部回滚。
 
+    files 为流式包读取器（ArchiveBundle），成员按需解压。
     actor 为导入操作者用户名：提供时会为导入的每篇草稿文章自动创建
     发布审批请求（B-076），管理员在审批队列批准后即公开发布。
     """
