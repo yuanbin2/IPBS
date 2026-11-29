@@ -315,4 +315,19 @@ defineExpose({ hasUnsavedChanges: () => dirty.value && !submitted, persistDraft 
 .inline-editor-actions span { margin-right: auto; color: var(--el-text-color-secondary); font-size: 13px; }
 .inline-editor-error { color: var(--el-color-danger); }
 @media (max-width: 700px) { .inline-editor-fields { grid-template-columns: 1fr; } }
+
+/* B-079 补强：移动端操作条单行横滚，不再换行成多行挤压正文 */
+@media (max-width: 768px) {
+  .inline-editor-actions {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 6px 0;
+    scrollbar-width: thin;
+  }
+  .inline-editor-actions :deep(.el-button) {
+    padding: 6px 10px;
+    min-height: 32px;
+    flex: none;
+  }
+}
 </style>

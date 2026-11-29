@@ -7223,3 +7223,22 @@ img {
   .landing-page > * { padding-left: 16px; padding-right: 16px; }
   .dashboard { padding: var(--space-3) 12px; }
 }
+
+/* --- B-079 补强：博客界面移动端空块 + 文章页工具条遮挡 ---------------- */
+@media (max-width: 768px) {
+  /* 右侧面板在移动端堆叠到正文下方且内部大量留白——直接隐藏，阅读优先。 */
+  .blog-panel,
+  .blog-shell .right-panel-resizer {
+    display: none !important;
+  }
+  /* 移动端取消整页最小高度锁定，内容自然收尾，不再留整屏空白。 */
+  .blog-shell,
+  .blog-layout {
+    min-height: 0 !important;
+    height: auto !important;
+  }
+  /* 库区 hero 与工具栏间距收紧。 */
+  .blog-library-hero { padding: var(--space-4) 14px; gap: var(--space-3); }
+  .blog-toolbar { gap: var(--space-2); }
+  .blog-main { padding: 0 2px; gap: var(--space-4); }
+}
