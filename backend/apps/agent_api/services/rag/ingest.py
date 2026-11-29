@@ -220,12 +220,14 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
         # Fail configuration checks before making a billable provider request.
         embedding_space_identity(int(configured_dimensions or "1"), mode=mode, model=model, base_url=base_url)
         try:
-            embeddings = OpenAIEmbeddings(
-                model=model,
-                api_key=api_key,
-                base_url=base_url,
-            )
-            vectors = embeddings.embed_documents(texts)
+            # B-073 附带修复：langchain OpenAIEmbeddings 会用 tiktoken 把输入转成 token-id
+            # 数组，MaaS /embeddings 只接受字符串数组（400: input must be an array of
+            # strings）。改为直连 OpenAI SDK 发送原始字符串列表。
+            from openai import OpenAI
+
+            client = OpenAI(api_key=api_key, base_url=base_url, timeout=60, max_retries=2)
+            response = client.embeddings.create(model=model, input=texts)
+            vectors = [item.embedding for item in response.data]
         except Exception as exc:
             provider = urlparse(base_url).hostname or "unknown-provider"
             logger.warning(

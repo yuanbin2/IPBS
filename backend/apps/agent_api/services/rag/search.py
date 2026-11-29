@@ -214,7 +214,7 @@ _ENTITY_PREDICATE_SUFFIX = (
     r"就读|毕业|任职|就职|工作|任教|"
     r"是|在|的|什么|哪"
 )
-_ENTITY_FILLER_PREFIX = "^(?:请问|请|帮我|帮忙|查询|检索|搜索|看一下|查一下|找一下|介绍一下|关于|想知道|想了解|了解|想问)"
+_ENTITY_FILLER_PREFIX = "^(?:请问|请|帮我|帮忙|查询|检索|搜索|一下|看一下|查一下|找一下|介绍一下|关于|想知道|想了解|了解|想问)"
 # 姓名与后缀之间允许夹一个谓词：「卫晓斌**毕业于**哪个学校」。不显式允许时，
 # {2,4} 窗口只能取到「斌毕业于」这种被截断的片段（B-055）。
 _ENTITY_LINK = (
@@ -227,7 +227,13 @@ _ENTITY_TITLE = r"(?:同学|老师|先生|女士|博士|教授|同事)?"
 
 def _normalize_entity_candidate(candidate: str) -> str:
     """剥离填充前缀与尾部谓词，只保留人名/机构名本身。"""
-    candidate = re.sub(_ENTITY_FILLER_PREFIX, "", candidate)
+    # B-070: 组合前缀（检索一下/帮我检索一下…）需循环剥离，单遍会留下「一下卫晓斌」这类污染实体，
+    # 实体加成（+0.9/+1.2）随之全灭，检索分数从 0.408 崩到 0.064。
+    while True:
+        stripped = re.sub(_ENTITY_FILLER_PREFIX, "", candidate)
+        if stripped == candidate:
+            break
+        candidate = stripped
     while True:
         trimmed = re.sub(rf"(?:{_ENTITY_PREDICATE_SUFFIX})$", "", candidate)
         if trimmed == candidate:
@@ -273,6 +279,13 @@ def query_entity_terms(query: str) -> list[str]:
 def expand_multilingual_query(query: str) -> str:
     """Add deterministic aliases for Chinese names in English documents."""
     expanded = query.strip()
+
+    from ..embedding_space import embedding_mode
+
+    if embedding_mode() == "local_hash":
+        # B-069: 本地哈希向量对 token 分布敏感，多语言别名会稀释查询向量导致分数崩塌
+        # （实测「检索一下卫晓斌来自哪个学校」0.408 → 扩展后 0.064），仅在 remote 模式启用别名。
+        return expanded
     name_entities = query_entity_terms(query)
     name_match = None
     name = name_entities[0] if name_entities else ""
@@ -441,7 +454,14 @@ def diversify_search_results(scored: list[SearchResult], limit: int) -> list[Sea
     # slots by score. Exact/specific queries still keep multiple chunks from the
     # single strongly relevant document.
     best_score = ranked[0].score
-    relevant_threshold = max(0.12, best_score * 0.65)
+    # B-073: local_hash 模式的强命中分数（0.03~0.06）天然低于 remote 语义分数的 0.12 门槛，
+    # 单文档知识库下保持原有分数排序即可，不做相关性截断。
+    from ..embedding_space import embedding_mode
+
+    if embedding_mode() == "local_hash":
+        relevant_threshold = 0.02
+    else:
+        relevant_threshold = max(0.12, best_score * 0.65)
     eligible_document_ids: list[int] = []
     for item in ranked:
         if item.score < relevant_threshold:

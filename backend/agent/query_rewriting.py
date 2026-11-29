@@ -114,6 +114,11 @@ def preserve_query_entities(original: str, rewritten: str) -> str:
 
 def rewrite_retrieval_query(llm, message: str, history: ConversationHistory | None = None) -> str:
     """Resolve follow-up references before searching the private knowledge base."""
+    from apps.agent_api.services.embedding_space import embedding_mode
+
+    if embedding_mode() == "local_hash":
+        # B-072: local_hash 模式跳过 LLM 改写——长描述句稀释哈希向量（0.344→0.019），原问句最优。
+        return message
     history = history or []
     fallback = fallback_contextual_search_query(message, history)
     if llm is None or not history or fallback == message.strip():

@@ -44,6 +44,12 @@ def run_required_non_rag_tool(message: str) -> ToolResult | None:
 
 def rewrite_query_text(llm, message: str) -> str:
     """把用户问题改写成适合知识库检索的短查询；无 LLM 时用确定性后缀。"""
+    from apps.agent_api.services.embedding_space import embedding_mode
+
+    if embedding_mode() == "local_hash":
+        # B-072: local_hash 向量按 token 命中计数，LLM 长描述改写会稀释命中
+        # （实测「卫晓斌是谁」原句 0.344 → 改写后 0.019），原问句严格优于改写。
+        return message
     if llm is None:
         return f"{message} 相关定义 背景 方法 结论"
 

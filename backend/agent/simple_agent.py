@@ -85,6 +85,12 @@ class SimpleToolCallingAgent:
         self.workspace_key = workspace_key
         self.llm = self._build_llm()
         self.graph = self._build_graph()
+        # B-073: local_hash 哈希词袋向量的强命中分数在 0.03~0.06 区间，0.12 门槛按 remote
+        # 语义分数标定，会整批丢弃正确结果（「发表了几篇论文」5 条全召回仍被拒答）。
+        from apps.agent_api.services.embedding_space import embedding_mode
+
+        if embedding_mode() == "local_hash":
+            self.min_relevance_score = 0.02
 
     def _initial_state(self, message: str, history: ConversationHistory) -> AgentState:
         """Keep history for routing; rewrite only after retrieval is selected."""

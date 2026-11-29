@@ -91,6 +91,26 @@ def requires_workspace_retrieval(message: str, history: list[dict] | None = None
     """Only inherit retrieval intent when the new question refers to prior context."""
     if needs_tool_or_project_context(message):
         return True
+    # B-071a: 实体指代问题（X是谁/X的资料…）能抽出实体即视为检索意图，
+    # 修复「卫晓斌是谁」被判 direct 而知识库里明明有对应简历的问题。
+    try:
+        from apps.agent_api.services.rag import query_entity_terms
+
+        if query_entity_terms(message):
+            return True
+    except Exception:
+        pass
+    # B-073b: 工作区存在已索引文档时，问句默认检索——关键词白名单无法穷举自然问法
+    # （B-055/B-070/B-072 反复证明白名单有漏；陈述句与闲聊仍走 direct）。
+    try:
+        from apps.agent_api.models import Document
+
+        if re.search(r"谁|什么|哪些|几|多少|如何|怎么|为什么|哪|吗|？|\?", message) and Document.objects.filter(
+            status=Document.Status.READY
+        ).exists():
+            return True
+    except Exception:
+        pass
     history = history or []
     if not history or not is_contextual_follow_up(message):
         return False
@@ -108,6 +128,14 @@ def requires_workspace_retrieval(message: str, history: list[dict] | None = None
         and needs_tool_or_project_context(recent_users[-2])
     ):
         return True
+    # B-071b: 指代性追问继承近 6 条用户消息的实体/关键词检索意图，
+    # 修复「卫晓斌是谁(direct) → 他做过什么项目(direct)」的继承链断裂。
+    if is_contextual_follow_up(message):
+        from apps.agent_api.services.rag import query_entity_terms
+
+        recent_users_all = [item.get("content", "") for item in history if item.get("role") == "user"][-6:]
+        if any(query_entity_terms(m) or needs_tool_or_project_context(m) for m in recent_users_all):
+            return True
     return any(item.get("sources") for item in history[-2:])
 
 
