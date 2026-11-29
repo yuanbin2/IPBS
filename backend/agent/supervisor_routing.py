@@ -279,6 +279,18 @@ def decide(message: str) -> SupervisorDecision:
             0.84,
         )
 
+    # B-080b: 编号定位的博客文章请求 → blog_agent 全文精读。必须位于下方
+    # writing 规则之前，否则「总结文章 11451」会被「总结」关键词截胡到 rag_agent。
+    if re.search(r"文章\s*(?:编号|ID|id)?\s*[#:：]?\s*\d{3,6}|\d{3,6}\s*号?的?文章", message) and contains_any(
+        lowered, ["总结", "讲", "介绍", "内容", "说明", "概括", "文章", "写了什么"]
+    ):
+        return decision(
+            "blog_agent",
+            "Blog Agent",
+            "request refers to a numbered blog article for full-text reading",
+            0.89,
+        )
+
     if contains_any(lowered, ["写", "润色", "总结", "提纲", "标题", "摘要", "改写", "文案"]):
         return decision(
             "rag_agent",
