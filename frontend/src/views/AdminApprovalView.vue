@@ -29,15 +29,61 @@ const loading = ref(false);
 const reviewingId = ref<number | null>(null);
 const reviewer = ref("admin");
 const note = ref("");
+// B-077 批量审批：选中的 pending 审批 id 列表
+const selected = ref<number[]>([]);
+const bulkLoading = ref(false);
 
 onMounted(loadApprovals);
 
 async function loadApprovals() {
   loading.value = true;
+  selected.value = [];
   try {
     approvals.value = await requestJson(`/api/agent/approvals/?status=${encodeURIComponent(statusFilter.value)}`);
   } finally {
     loading.value = false;
+  }
+}
+
+function toggleSelect(id: number) {
+  const index = selected.value.indexOf(id);
+  if (index >= 0) {
+    selected.value.splice(index, 1);
+  } else {
+    selected.value.push(id);
+  }
+}
+
+function selectAllPending() {
+  const pendingIds = approvals.value.filter((item) => item.status === "pending").map((item) => item.id);
+  const allSelected = pendingIds.length > 0 && pendingIds.every((id) => selected.value.includes(id));
+  selected.value = allSelected ? [] : pendingIds;
+}
+
+async function bulkApprove() {
+  if (!selected.value.length) return;
+  bulkLoading.value = true;
+  try {
+    const payload = await requestJson("/api/agent/approvals/bulk/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ids: selected.value,
+        decision: "approve",
+        reviewer: reviewer.value,
+        note: note.value
+      })
+    });
+    const done = payload.processed?.length ?? 0;
+    const skipped = payload.skipped?.length ?? 0;
+    const failed = (payload.processed ?? []).filter((item: { status: string }) => item.status === "failed").length;
+    ElMessage.success(`批量批准完成：执行 ${done} 条${failed ? `（失败 ${failed}）` : ""}${skipped ? `，跳过 ${skipped} 条` : ""}`);
+    selected.value = [];
+    await loadApprovals();
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : "批量审批失败");
+  } finally {
+    bulkLoading.value = false;
   }
 }
 
@@ -110,6 +156,18 @@ async function requestJson(url: string, options: RequestInit = {}) {
           <el-radio-button label="rejected">已拒绝</el-radio-button>
           <el-radio-button label="failed">失败</el-radio-button>
         </el-radio-group>
+        <el-button v-if="approvals.some((item) => item.status === 'pending')" :disabled="bulkLoading" @click="selectAllPending">
+          {{ selected.length && selected.length === approvals.filter((item) => item.status === 'pending').length ? "取消全选" : "全选待审批" }}
+        </el-button>
+        <el-button
+          v-if="selected.length"
+          type="primary"
+          :icon="Check"
+          :loading="bulkLoading"
+          @click="bulkApprove"
+        >
+          批量批准（{{ selected.length }}）
+        </el-button>
         <el-input v-model="reviewer" placeholder="审批人" />
         <el-input v-model="note" placeholder="审批备注" />
         <el-button :icon="Refresh" :loading="loading" @click="loadApprovals">刷新</el-button>
@@ -119,6 +177,12 @@ async function requestJson(url: string, options: RequestInit = {}) {
         <article v-for="approval in approvals" :key="approval.id" class="approval-card">
           <header>
             <div>
+              <el-checkbox
+                v-if="approval.status === 'pending'"
+                :model-value="selected.includes(approval.id)"
+                @change="toggleSelect(approval.id)"
+                aria-label="选择此审批"
+              />
               <span class="approval-id">#{{ approval.id }}</span>
               <h2>{{ approval.title }}</h2>
             </div>
