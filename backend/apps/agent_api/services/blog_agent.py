@@ -283,6 +283,12 @@ class PublicBlogAgent:
             if by_pk is not None:
                 return by_pk
 
+        # B-081: txt2sql 兜底——模糊问法（无精确编号/标题，如「那篇讲 RPC 框架的文章」）
+        # 由 LLM 生成只读 SELECT 定位文章；多重安全校验后执行，失败静默回退下一层解析。
+        sql_article = self._resolve_via_sql(question, articles)
+        if sql_article is not None:
+            return sql_article
+
         # Resolve “这篇文章” from the latest conversation turn when the title
         # is omitted in a follow-up question.
         for item in reversed(history[-10:]):
@@ -306,6 +312,75 @@ class PublicBlogAgent:
             for document_id in document_ids:
                 if document_id in by_document:
                     return by_document[document_id]
+        return None
+
+    SQL_BLOCKLIST = re.compile(
+        r"\b(insert|update|delete|drop|alter|create|truncate|grant|revoke|copy|vacuum|"
+        r"analyze|pg_sleep|pg_read_file|dblink|do|call|set|begin|commit|rollback)\b",
+        re.IGNORECASE,
+    )
+
+    def _resolve_via_sql(self, question: str, articles) -> BlogArticle | None:
+        """B-081: txt2sql 兜底定位——LLM 生成只读 SELECT，多重校验后执行。
+
+        仅在正则编号与标题匹配都未命中时调用。安全约束：
+        单语句 / 仅 SELECT / 无危险关键字 / 无子查询 / FROM 仅目标表 /
+        强制 status='published' / LIMIT ≤10 / 结果按 id 映射回 ORM 对象。
+        任何校验失败都返回 None（静默回退下一层解析），不抛错。
+        """
+        llm = self.llm
+        if llm is None:
+            return None
+        schema_hint = (
+            "你在为博客系统生成一条只读 SQL 来定位文章。表 agent_api_blogarticle 的列："
+            "id (integer 主键), title (varchar，常带数字编号前缀如 '11451. 什么是RAG？'), "
+            "slug (varchar), summary (text), content (text), status (枚举值: 'draft'/'published'/"
+            "'archived'/'rejected'), created_at, updated_at。\n"
+            "硬性规则：只输出一条 SELECT 语句本身（不要解释、不要 markdown 代码块）；"
+            "第一列必须是 id；必须包含 WHERE status = 'published'；必须在末尾加 LIMIT 5；"
+            "只允许 FROM agent_api_blogarticle 单表，禁止子查询与多表连接；模糊标题用 ILIKE '%关键词%'。"
+        )
+        try:
+            prompt = ChatPromptTemplate.from_messages(
+                [
+                    ("system", schema_hint),
+                    ("human", "用户问题：{question}"),
+                ]
+            )
+            message = (prompt | llm).invoke({"question": question[:300]})
+            sql = str(message.content).strip()
+        except Exception:
+            return None
+        sql = re.sub(r"^```[a-z]*\s*|\s*```$", "", sql, flags=re.IGNORECASE).strip()
+        if ";" in sql.rstrip(";"):
+            return None
+        if not re.match(r"\s*select\b", sql, re.IGNORECASE) or self.SQL_BLOCKLIST.search(sql):
+            return None
+        lowered = sql.lower()
+        if lowered.count("select") != 1 or "agent_api_blogarticle" not in lowered:
+            return None
+        if "status" not in lowered or "published" not in lowered:
+            return None
+        if not re.search(r"limit\s+\d+", lowered):
+            sql = sql.rstrip(";") + " LIMIT 5;"
+        limit_match = re.search(r"limit\s+(\d+)", lowered)
+        if limit_match and int(limit_match.group(1)) > 10:
+            return None
+        try:
+            from django.db import connection
+
+            with connection.cursor() as cursor:
+                cursor.execute(sql)
+                rows = cursor.fetchall()
+        except Exception:
+            return None
+        ids = [row[0] for row in rows if isinstance(row[0], int)]
+        if not ids:
+            return None
+        found = {article.id: article for article in articles.filter(pk__in=ids)}
+        for pk in ids:
+            if pk in found:
+                return found[pk]
         return None
 
     def _sources_for_article(
