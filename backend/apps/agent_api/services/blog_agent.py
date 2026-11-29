@@ -267,9 +267,24 @@ class PublicBlogAgent:
         if title_matches:
             return max(title_matches, key=lambda article: len(self._normalize_title(article.title)))
 
+        # B-080: 编号定位——支持「总结文章 11451」「编号 7 的文章讲了什么」等问法。
+        # ① 标题前缀编号（如「11451. 什么是RAG？」）：唯一前缀命中才采用，避免误伤；
+        # ② 显式主键模式（编号/ID/文章号 + 数字）：按主键精确查（仅 PUBLISHED 范围）。
+        article_list = list(articles)
+        for token in re.findall(r"\d{2,6}", normalized_question):
+            prefix_hits = [
+                article for article in article_list if self._normalize_title(article.title).startswith(token)
+            ]
+            if len(prefix_hits) == 1:
+                return prefix_hits[0]
+        explicit_pk = re.search(r"(?:编号|文章号|ID|id)\s*[#:：]?\s*(\d{1,6})", question)
+        if explicit_pk:
+            by_pk = articles.filter(pk=int(explicit_pk.group(1))).first()
+            if by_pk is not None:
+                return by_pk
+
         # Resolve “这篇文章” from the latest conversation turn when the title
         # is omitted in a follow-up question.
-        article_list = list(articles)
         for item in reversed(history[-10:]):
             normalized_history = self._normalize_title(item.get("content", ""))
             history_matches = [
