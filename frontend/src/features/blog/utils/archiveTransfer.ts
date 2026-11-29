@@ -1,6 +1,7 @@
 /** 领域归档导出/导入（B-067）的纯逻辑：URL 组装、文件名解析、导入预览摘要。 */
 
-export const MAX_ARCHIVE_BYTES = 200 * 1024 * 1024;
+/** 与后端 collection_archive.MAX_ARCHIVE_BYTES 保持一致（B-078 流式导入后放宽到 500 MiB）。 */
+export const MAX_ARCHIVE_BYTES = 500 * 1024 * 1024;
 export const MAX_EXPORT_SELECTION = 20;
 
 /** 批量导出链接：多个 public_id 用逗号拼接，单个也走同一条接口。 */
@@ -30,11 +31,12 @@ export interface ArchiveFileCheck {
   reason: string;
 }
 
-/** 导入前的文件级校验：只认 zip，且不超过后端 200 MiB 上限。 */
+/** 导入前的文件级校验：只认 zip，且不超过后端上限。 */
 export function validateArchiveFile(file: { name: string; size: number } | null): ArchiveFileCheck {
   if (!file) return { ok: false, reason: "请选择导出的压缩包" };
   if (!/\.zip$/i.test(file.name)) return { ok: false, reason: "只支持 .zip 格式的导出包" };
-  if (file.size && file.size > MAX_ARCHIVE_BYTES) return { ok: false, reason: "压缩包不能超过 200 MiB" };
+  if (file.size && file.size > MAX_ARCHIVE_BYTES)
+    return { ok: false, reason: `压缩包不能超过 ${MAX_ARCHIVE_BYTES / 1024 / 1024} MiB` };
   return { ok: true, reason: "" };
 }
 
