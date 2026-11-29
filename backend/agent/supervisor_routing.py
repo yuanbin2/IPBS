@@ -291,6 +291,18 @@ def decide(message: str) -> SupervisorDecision:
             0.89,
         )
 
+    # B-081b: 泛化「文章 + 总结类词」→ blog_agent（无编号模糊问法如「那篇讲秒杀的
+    # 文章」）。blog_agent 内部定位失败自动落回公开检索，误伤无害。
+    if contains_any(lowered, ["文章"]) and contains_any(
+        lowered, ["总结", "讲了什么", "讲了啥", "主要内容", "介绍了什么", "介绍", "概括", "写了什么"]
+    ):
+        return decision(
+            "blog_agent",
+            "Blog Agent",
+            "request asks to summarize a blog article",
+            0.83,
+        )
+
     if contains_any(lowered, ["写", "润色", "总结", "提纲", "标题", "摘要", "改写", "文案"]):
         return decision(
             "rag_agent",
