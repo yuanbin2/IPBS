@@ -101,6 +101,16 @@ function scheduleCaretReveal() {
   caretFrame = requestAnimationFrame(revealCaret);
 }
 
+// B-084: Ctrl+S/Cmd+S 拦截为保存到本机（与自动保存同路径），不触发浏览器另存网页。
+// 提交审核是显式动作，仍需点击按钮，快捷键不代发。
+function handleSaveShortcut(event: KeyboardEvent) {
+  if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s") return;
+  event.preventDefault();
+  event.stopPropagation();
+  persistDraft();
+  saveStatus.value = "已通过 Ctrl+S 保存到本机；提交审核请点击上方按钮。";
+}
+
 function syncVisualContent() {
   if (!editorRef.value?.isReady()) return;
   const content = editorRef.value.getValue();
@@ -182,6 +192,7 @@ onMounted(() => {
     actionsObserver = new ResizeObserver(updateHeight);
     actionsObserver.observe(actions);
   }
+  window.addEventListener("keydown", handleSaveShortcut, true);
   window.addEventListener("storage", handleStorage);
   window.addEventListener("beforeunload", handleBeforeUnload);
   // Vditor may normalize pasted or IME text after its input callback. Read its
@@ -196,6 +207,7 @@ onBeforeUnmount(() => {
   if (contentSyncTimer) clearInterval(contentSyncTimer);
   syncVisualContent();
   persistDraft();
+  window.removeEventListener("keydown", handleSaveShortcut, true);
   window.removeEventListener("storage", handleStorage);
   window.removeEventListener("beforeunload", handleBeforeUnload);
 });
