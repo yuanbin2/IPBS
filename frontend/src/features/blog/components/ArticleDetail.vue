@@ -65,10 +65,10 @@ const articleThemeRef = ref<HTMLElement>();
 const readingProgress = ref(0);
 const codeLabReading = ref(false);
 const isMobileViewport = ref(typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches);
-const mobileEditRequested = ref(false);
+const editRequested = ref(false);
 // B-079: 移动端默认只读查看（inline 编辑器工具条多行挤压正文），点「编辑本文」显式进入。
 const inlineEditing = computed(
-  () => Boolean(props.canEdit && props.draftOwner && !codeLabReading.value && (!isMobileViewport.value || mobileEditRequested.value)),
+  () => Boolean(props.canEdit && props.draftOwner && !codeLabReading.value && editRequested.value),
 );
 const outlineHeadings = computed(() => inlineEditing.value ? editorHeadings.value : headings.value);
 const inlineEditorRef = ref<InstanceType<typeof InlineArticleEditor>>();
@@ -117,6 +117,10 @@ function refreshCodeActions() {
   }
 }
 function scheduleCodeActions() {
+  // A2: 正文图片懒加载——长文多图时首屏不再等待全部图片。
+  contentRef.value?.querySelectorAll(".md-editor-preview img").forEach((img) => {
+    if (!img.getAttribute("loading")) img.setAttribute("loading", "lazy");
+  });
   cancelAnimationFrame(codeActionFrame);
   void nextTick(() => { codeActionFrame = requestAnimationFrame(refreshCodeActions); });
 }
@@ -935,8 +939,8 @@ defineExpose({ confirmLeave: leaveEditor });
                 class="article-content blog-md-preview"
               />
             </div>
-            <div v-if="isMobileViewport && canEdit && draftOwner" class="mobile-edit-entry">
-              <el-button type="primary" plain @click="mobileEditRequested = true">编辑本文</el-button>
+            <div v-if="canEdit && draftOwner && !editRequested" class="article-edit-entry">
+              <el-button type="primary" plain @click="editRequested = true">编辑本文</el-button>
             </div>
           </template>
           <InlineArticleEditor

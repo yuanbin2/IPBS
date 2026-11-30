@@ -380,10 +380,18 @@ watch(
   { flush: "sync" }
 );
 
+const articleOpening = ref(false);
 watch(activeSlug, async (slug) => {
   currentArticle.value = null;
   if (slug) {
-    await loadArticle(slug);
+    articleOpening.value = true;
+    try {
+      await loadArticle(slug);
+    } finally {
+      articleOpening.value = false;
+    }
+  } else {
+    articleOpening.value = false;
   }
 });
 
@@ -1950,6 +1958,10 @@ const handleEditorUpload = async (files: File[]): Promise<Array<{ url: string; a
             </template>
           </el-dialog>
 
+          <div v-if="articleOpening" class="article-opening-skeleton">
+            <el-skeleton :rows="8" animated />
+          </div>
+
           <ArticleDetail
             v-if="currentArticle"
             ref="articleDetailRef"
@@ -2067,4 +2079,11 @@ const handleEditorUpload = async (files: File[]): Promise<Array<{ url: string; a
   border-top: 1px solid var(--color-divider, #e4e8e2);
 }
 .clip-status-alert { margin-bottom: 10px; }
+
+/* A3: 进入文章的骨架过渡 */
+.article-opening-skeleton {
+  padding: var(--space-5) 14px;
+  max-width: 900px;
+  margin: 0 auto;
+}
 </style>
