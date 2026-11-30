@@ -8,5 +8,6 @@
 6. `docker-compose.override.yml`：backend/worker/beat 注入上述两变量（${VAR} 引用 .env）
 7. 前端：`frontend/.env.production` 写 `VITE_CODE_LAB_ORIGIN=<同 origin>` 后 `npm run build`
 8. 策略：`BlogCodeLabPolicy(workspace_key="default").enabled=True`（管理设置或 ORM）
-9. **config.json**：/var/www/code-lab-runtime/config.json 写 `{"parents":["https://app6592.acapp.acwing.com.cn"]}`（宿主 origin 白名单——runner 启动 fetch 校验 init 来源，缺失会导致「运行环境加载超时」）
+9. **MIME**：/etc/nginx/mime.types 加 `text/javascript  mjs;`（nginx 默认无 .mjs 条目，octet-stream 会被模块脚本严格校验拒绝，报 error loading dynamically imported module）
+11. **config.json**：/var/www/code-lab-runtime/config.json 写 `{"parents":["https://app6592.acapp.acwing.com.cn"]}`（宿主 origin 白名单——runner 启动 fetch 校验 init 来源，缺失会导致「运行环境加载超时」）
 10. 验证：policy API `deployment_available=true` + `runtime_origin` 正确；8443 页面 `<title>Code Lab Runtime`
