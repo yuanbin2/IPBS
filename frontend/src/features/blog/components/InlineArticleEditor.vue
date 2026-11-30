@@ -82,11 +82,18 @@ function revealCaret() {
   const main = actionsRef.value?.closest<HTMLElement>(".article-main");
   const toolbar = editor?.closest(".vditor")?.querySelector<HTMLElement>(".vditor-toolbar");
   if (!anchor || !editor || !main || !toolbar) return;
-  const caret = selection.getRangeAt(0).getClientRects()[0] ?? anchor.getBoundingClientRect();
+  // B-083: 光标跟随防跳顶——空行/行首 getClientRects() 为空时不能用 anchor 父元素
+  // 的矩形（其 top 接近容器顶，会触发一次性几百 px 的 scrollTop 扣减导致跳顶）。
+  // 改用 Range 级矩形 + 无效矩形守卫 + 单次调整幅度钳制。
+  const range = selection.getRangeAt(0);
+  const caret = range.getClientRects()[0] ?? range.getBoundingClientRect();
+  if (!caret || (caret.top === 0 && caret.bottom === 0)) return;
   const viewport = main.getBoundingClientRect();
   const visibleTop = Math.max(viewport.top, toolbar.getBoundingClientRect().bottom) + 12;
-  if (caret.top < visibleTop) main.scrollTop -= visibleTop - caret.top;
-  else if (caret.bottom > viewport.bottom - 12) main.scrollTop += caret.bottom - viewport.bottom + 12;
+  const deltaTop = visibleTop - caret.top;
+  const deltaBottom = caret.bottom - (viewport.bottom - 12);
+  if (deltaTop > 0) main.scrollTop -= Math.min(deltaTop, 160);
+  else if (deltaBottom > 0) main.scrollTop += Math.min(deltaBottom, 160);
 }
 
 function scheduleCaretReveal() {
