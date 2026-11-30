@@ -7251,5 +7251,5 @@ img {
   .category-filter-bar { overflow-x: auto; }
 }
 @media (max-width: 768px) {
-  .mobile-edit-entry { display: flex; justify-content: center; padding: var(--space-3) 0; }
+  .article-edit-entry { display: flex; justify-content: center; padding: var(--space-3) 0; }
 }
