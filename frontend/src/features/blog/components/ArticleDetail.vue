@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, nextTick, watch, onMounted, onBeforeUnmount } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { ChatDotRound, Delete, ArrowLeft, Loading, View, Notebook } from "@element-plus/icons-vue";
+import { ChatDotRound, Delete, ArrowLeft, Loading, View, Notebook, Star, StarFilled } from "@element-plus/icons-vue";
 import { MdPreview, type HeadList } from "md-editor-v3";
 import type { BlogArticle, BlogComment, CollectionArticleContext, PrivateNote } from "../types";
 import { useThemeStore } from "../stores/themeStore";
+import { useAuthStore } from "../../../stores/auth";
+import { requestJson } from "../api/requestJson";
 import { applyThemeToElement } from "../themes/applyTheme";
 import xss from "xss";
 import ThemeSwitcher from "./ThemeSwitcher.vue";
@@ -69,6 +71,45 @@ const editRequested = ref(false);
 // B-087: 退出编辑回到只读——Esc 快捷键 + 顶部显式按钮双路径。
 // 退出时 InlineArticleEditor 卸载，其 onBeforeUnmount 会把未提交修改保存到本机。
 function exitEditMode() { editRequested.value = false; }
+
+// B-088: 收藏切换 + 阅读上报（登录用户；匿名静默跳过）。
+const auth = useAuthStore();
+const bookmarkBusy = ref(false);
+async function toggleBookmark() {
+  if (!auth.isAuthenticated || bookmarkBusy.value) return;
+  bookmarkBusy.value = true;
+  try {
+    const payload = await requestJson(
+      `/api/agent/blog/articles/${encodeURIComponent(props.article.slug)}/state/`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${auth.token}` },
+        body: JSON.stringify({ action: "bookmark-toggle" }),
+      },
+    );
+    currentArticleBookmarked.value = Boolean(payload.bookmarked);
+  } catch (cause) {
+    currentArticleBookmarked.value = Boolean(props.article.bookmarked);
+  } finally {
+    bookmarkBusy.value = false;
+  }
+}
+async function reportRead() {
+  if (!auth.isAuthenticated) return;
+  try {
+    await requestJson(
+      `/api/agent/blog/articles/${encodeURIComponent(props.article.slug)}/state/`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${auth.token}` },
+        body: JSON.stringify({ action: "read" }),
+      },
+    );
+  } catch {
+    /* 阅读上报失败不打扰阅读 */
+  }
+}
+const currentArticleBookmarked = ref(Boolean(props.article.bookmarked));
 function handleEditorEscape(event: KeyboardEvent) {
   if (event.key !== "Escape" || !editRequested.value) return;
   editRequested.value = false;
@@ -753,6 +794,7 @@ watch(() => [props.article.id, props.canTakeNotes], () => {
 watch([annotationNotes, publicAnnotations, inlineEditing], () => nextTick(scheduleHighlights));
 onMounted(() => {
   window.addEventListener("keydown", handleEditorEscape, true);
+  void reportRead();
   if (articleThemeRef.value) {
     annotationObserver = new MutationObserver(scheduleHighlights);
     annotationObserver.observe(articleThemeRef.value, { childList: true, characterData: true, subtree: true });
@@ -837,6 +879,21 @@ defineExpose({ confirmLeave: leaveEditor });
         <span>/</span>
         <span>{{ article.category?.name || "未分类" }}</span>
       </div>
+      <el-button
+        v-if="auth.isAuthenticated"
+        class="bookmark-button"
+        size="small"
+        :type="currentArticleBookmarked ? 'warning' : 'default'"
+        :loading="bookmarkBusy"
+        :title="currentArticleBookmarked ? '取消收藏' : '收藏本文'"
+        @click="toggleBookmark"
+      >
+        <el-icon style="margin-right: 4px">
+          <StarFilled v-if="currentArticleBookmarked" />
+          <Star v-else />
+        </el-icon>
+        {{ currentArticleBookmarked ? "已收藏" : "收藏" }}
+      </el-button>
       <el-button v-if="inlineEditing" class="exit-edit-button" size="small" @click="exitEditMode">退出编辑（Esc）</el-button>
       <nav v-if="collectionContext" class="collection-context-bar" aria-label="所属目录">
         <router-link

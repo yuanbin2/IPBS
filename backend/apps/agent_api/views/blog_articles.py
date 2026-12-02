@@ -23,7 +23,7 @@ from rest_framework.views import APIView
 from agent.security import context_from_request
 
 from ..exceptions import ErrorCode
-from ..models import ApprovalRequest, BlogArticle, BlogArticleRevision, UserProfile
+from ..models import ApprovalRequest, BlogArticle, BlogArticleRevision, BlogArticleUserState, UserProfile
 from ..serializers import serialize_approval_request, serialize_article
 from ..services.blog import (
     ArticleAccessError,
@@ -348,6 +348,11 @@ class BlogArticleDetailView(APIView):
             include_comments=request.query_params.get("include_comments") != "0",
         )
         payload["code_lab"] = article_policy(article)
+        # B-088: 登录用户返回收藏状态（匿名恒为 False）。
+        payload["bookmarked"] = bool(
+            request.user.is_authenticated
+            and BlogArticleUserState.objects.filter(user=request.user, article=article, bookmarked=True).exists()
+        )
         if can_read_private and article.status == BlogArticle.Status.PUBLISHED:
             pending = article.revisions.filter(status=BlogArticleRevision.Status.PENDING).first()
             if pending:
@@ -669,3 +674,67 @@ class BlogArticleRelatedView(APIView):
         scored.sort(key=lambda x: x[0], reverse=True)
         related = [serialize_article(c) for _, c in scored[:6]]
         return Response(related)
+
+
+class BlogArticleUserStateView(APIView):
+    """B-088: 收藏切换 / 阅读上报（登录用户）。POST body: {action: "bookmark-toggle"|"read"}。"""
+
+    def post(self, request, slug: str):
+        if not request.user.is_authenticated:
+            return Response({"detail": "请先登录", "code": "not_authenticated"}, status=status.HTTP_401_UNAUTHORIZED)
+        action = str(request.data.get("action") or "").strip()
+        if action not in {"bookmark-toggle", "read"}:
+            return Response(
+                {"detail": "action 只能是 bookmark-toggle 或 read", "code": "bad_action"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        article = get_object_or_404(
+            BlogArticle.objects.filter(status=BlogArticle.Status.PUBLISHED),
+            slug=slug,
+            workspace_key=get_workspace_key(request),
+        )
+        state, _ = BlogArticleUserState.objects.get_or_create(user=request.user, article=article)
+        if action == "bookmark-toggle":
+            state.bookmarked = not state.bookmarked
+            state.save(update_fields=["bookmarked", "updated_at"])
+            return Response({"bookmarked": state.bookmarked, "action": action})
+        state.last_read_at = timezone.now()
+        state.save(update_fields=["last_read_at", "updated_at"])
+        return Response({"ok": True, "action": action})
+
+
+class BlogUserArticleListView(APIView):
+    """B-088: 我的收藏 / 阅读历史列表。GET ?type=bookmarks|history。"""
+
+    def get(self, request):
+        if not request.user.is_authenticated:
+            return Response({"detail": "请先登录", "code": "not_authenticated"}, status=status.HTTP_401_UNAUTHORIZED)
+        kind = request.query_params.get("type", "bookmarks")
+        qs = BlogArticleUserState.objects.filter(user=request.user).select_related("article", "article__category")
+        if kind == "bookmarks":
+            qs = qs.filter(bookmarked=True).order_by("-updated_at")
+        elif kind == "history":
+            qs = qs.filter(last_read_at__isnull=False).order_by("-last_read_at")
+        else:
+            return Response(
+                {"detail": "type 只能是 bookmarks 或 history", "code": "bad_type"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        rows = []
+        for state in qs[:50]:
+            article = state.article
+            rows.append(
+                {
+                    "id": article.id,
+                    "slug": article.slug,
+                    "title": article.title,
+                    "summary": (article.summary or "")[:160],
+                    "category": article.category.name if article.category else "",
+                    "author_name": article.author_name,
+                    "view_count": article.view_count,
+                    "published_at": article.published_at,
+                    "bookmarked_at": state.updated_at if kind == "bookmarks" else None,
+                    "last_read_at": state.last_read_at,
+                }
+            )
+        return Response({"type": kind, "items": rows, "total": len(rows)})

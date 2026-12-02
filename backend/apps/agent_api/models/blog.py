@@ -449,3 +449,27 @@ class BlogSetting(models.Model):
 
     def __str__(self):
         return "站点设置"
+
+
+class BlogArticleUserState(models.Model):
+    """B-088: 登录用户对文章的收藏与阅读记忆（一张表两个功能）。"""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="blog_article_states"
+    )
+    article = models.ForeignKey(BlogArticle, on_delete=models.CASCADE, related_name="user_states")
+    bookmarked = models.BooleanField(default=False)
+    last_read_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "article"], name="uniq_blog_user_article_state"),
+        ]
+        indexes = [
+            models.Index(fields=["user", "bookmarked"]),
+            models.Index(fields=["user", "last_read_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.user_id}@{self.article_id}"

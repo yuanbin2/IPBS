@@ -2,6 +2,8 @@ from django.urls import path
 
 from ..views.blog_agent import BlogAgentChatView
 from ..views.blog_articles import (
+    BlogArticleUserStateView,
+    BlogUserArticleListView,
     BlogArticleDetailView,
     BlogArticleDiscoverView,
     BlogArticleListCreateView,
@@ -138,6 +140,8 @@ urlpatterns = [
     path("blog/articles/", BlogArticleListCreateView.as_view(), name="blog-article-list-create"),
     path("blog/articles/discover/", BlogArticleDiscoverView.as_view(), name="blog-article-discover"),
     path("blog/articles/<str:slug>/related/", BlogArticleRelatedView.as_view(), name="blog-article-related"),
+    path("blog/articles/<str:slug>/state/", BlogArticleUserStateView.as_view(), name="blog-article-user-state"),
+    path("blog/user-states/", BlogUserArticleListView.as_view(), name="blog-user-article-list"),
     path("blog/articles/<str:slug>/", BlogArticleDetailView.as_view(), name="blog-article-detail"),
     path("blog/articles/<str:slug>/publish/", BlogArticlePublishView.as_view(), name="blog-article-publish"),
     path("blog/articles/<str:slug>/comments/", BlogCommentCreateView.as_view(), name="blog-comment-create"),

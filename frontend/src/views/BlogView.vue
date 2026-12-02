@@ -381,6 +381,40 @@ watch(
 );
 
 const articleOpening = ref(false);
+// B-088: 收藏夹与阅读历史（登录用户）。
+const savedDialogOpen = ref(false);
+const savedTab = ref<"bookmarks" | "history">("bookmarks");
+const savedItems = ref<Array<any>>([]);
+const savedLoading = ref(false);
+async function openSavedDialog(tab: "bookmarks" | "history") {
+  if (!auth.isAuthenticated) { ElMessage.warning("请先登录后再使用收藏夹"); return; }
+  savedTab.value = tab;
+  savedDialogOpen.value = true;
+  savedLoading.value = true;
+  try {
+    const payload = await requestJson(`/api/agent/blog/user-states/?type=${tab}`, {
+      headers: { Authorization: `Bearer ${auth.token}` },
+    });
+    savedItems.value = payload.items ?? [];
+  } catch (cause) {
+    ElMessage.error(cause instanceof Error ? cause.message : "加载失败");
+  } finally {
+    savedLoading.value = false;
+  }
+}
+async function switchSavedTab(tab: "bookmarks" | "history") {
+  savedTab.value = tab;
+  await openSavedDialog(tab);
+}
+function openSavedItem(item: { slug: string }) {
+  savedDialogOpen.value = false;
+  void openArticle({ slug: item.slug } as BlogArticle);
+}
+function formatSavedTime(value: string | null): string {
+  if (!value) return "";
+  const date = new Date(value);
+  return isNaN(date.getTime()) ? "" : date.toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
 watch(activeSlug, async (slug) => {
   currentArticle.value = null;
   if (slug) {
@@ -1703,6 +1737,20 @@ const handleEditorUpload = async (files: File[]): Promise<Array<{ url: string; a
               <el-button
                 v-if="auth.isAuthenticated"
                 type="default"
+                @click="openSavedDialog('bookmarks')"
+              >
+                我的收藏
+              </el-button>
+              <el-button
+                v-if="auth.isAuthenticated"
+                type="default"
+                @click="openSavedDialog('history')"
+              >
+                继续阅读
+              </el-button>
+              <el-button
+                v-if="auth.isAuthenticated"
+                type="default"
                 @click="showMyArticles = true"
               >
                 我的文章
@@ -1958,6 +2006,29 @@ const handleEditorUpload = async (files: File[]): Promise<Array<{ url: string; a
             </template>
           </el-dialog>
 
+          <el-dialog v-model="savedDialogOpen" :title="savedTab === 'bookmarks' ? '我的收藏' : '继续阅读'" width="560px">
+            <el-tabs :model-value="savedTab" @tab-change="(name: any) => switchSavedTab(name as 'bookmarks' | 'history')">
+              <el-tab-pane label="收藏夹" name="bookmarks" />
+              <el-tab-pane label="最近阅读" name="history" />
+            </el-tabs>
+            <div v-if="savedLoading" class="saved-loading">加载中…</div>
+            <div v-else-if="!savedItems.length" class="saved-empty">
+              {{ savedTab === "bookmarks" ? "还没有收藏——打开文章后点击顶部「收藏」按钮。" : "还没有阅读记录——打开文章会自动记录，方便接着看。" }}
+            </div>
+            <ul v-else class="saved-list">
+              <li v-for="item in savedItems" :key="`${item.slug}-${item.last_read_at ?? item.bookmarked_at}`" class="saved-item">
+                <button type="button" class="saved-link" @click="openSavedItem(item)">
+                  <strong>{{ item.title }}</strong>
+                  <span class="saved-meta">
+                    {{ item.category || "未分类" }} · {{ item.view_count }} 浏览
+                    <template v-if="savedTab === 'bookmarks' && formatSavedTime(item.bookmarked_at)"> · 收藏于 {{ formatSavedTime(item.bookmarked_at) }}</template>
+                    <template v-if="savedTab === 'history' && formatSavedTime(item.last_read_at)"> · 上次阅读 {{ formatSavedTime(item.last_read_at) }}</template>
+                  </span>
+                </button>
+              </li>
+            </ul>
+          </el-dialog>
+
           <div v-if="articleOpening" class="article-opening-skeleton">
             <el-skeleton :rows="8" animated />
           </div>
@@ -2086,4 +2157,13 @@ const handleEditorUpload = async (files: File[]): Promise<Array<{ url: string; a
   max-width: 900px;
   margin: 0 auto;
 }
+
+/* B-088: 收藏夹 / 阅读历史 */
+.saved-loading, .saved-empty { color: #6d7a76; font-size: 13px; padding: 18px 4px; }
+.saved-list { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; }
+.saved-item { border-bottom: 1px solid var(--color-divider); }
+.saved-link { display: block; width: 100%; text-align: left; border: none; background: none; cursor: pointer; padding: 12px 6px; }
+.saved-link:hover strong { color: var(--color-primary); }
+.saved-link strong { display: block; font-size: 14px; color: var(--color-text-primary); }
+.saved-meta { display: block; margin-top: 4px; font-size: 12px; color: var(--color-text-muted); }
 </style>
