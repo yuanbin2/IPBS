@@ -600,7 +600,10 @@ async function loadArticles() {
 }
 
 async function loadArticle(slug: string) {
-  currentArticle.value = await requestJson(`/api/agent/blog/articles/${encodeURIComponent(slug)}/?include_comments=0`);
+  currentArticle.value = await requestJson(
+    `/api/agent/blog/articles/${encodeURIComponent(slug)}/?include_comments=0`,
+    auth.isAuthenticated ? { headers: { Authorization: `Bearer ${auth.token}` } } : {},
+  );
   loadRelatedArticles(slug);
   loadCollectionContext(slug);
 }

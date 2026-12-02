@@ -19,10 +19,21 @@ from rest_framework import status
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from agent.security import context_from_request
 
 from ..exceptions import ErrorCode
+
+
+class LenientJWTAuthentication(JWTAuthentication):
+    """B-088: 宽容 JWT——无效/过期 token 一律视为匿名，公开接口不因坏 token 401。"""
+
+    def authenticate(self, request):
+        try:
+            return super().authenticate(request)
+        except Exception:
+            return None
 from ..models import ApprovalRequest, BlogArticle, BlogArticleRevision, BlogArticleUserState, UserProfile
 from ..serializers import serialize_approval_request, serialize_article
 from ..services.blog import (
@@ -323,7 +334,7 @@ class BlogImageReadView(APIView):
 
 
 class BlogArticleDetailView(APIView):
-    authentication_classes = []
+    authentication_classes = [LenientJWTAuthentication]
     permission_classes = []
 
     def get(self, request, slug: str):
