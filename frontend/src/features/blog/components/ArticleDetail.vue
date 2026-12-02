@@ -66,6 +66,13 @@ const readingProgress = ref(0);
 const codeLabReading = ref(false);
 const isMobileViewport = ref(typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches);
 const editRequested = ref(false);
+// B-087: 退出编辑回到只读——Esc 快捷键 + 顶部显式按钮双路径。
+// 退出时 InlineArticleEditor 卸载，其 onBeforeUnmount 会把未提交修改保存到本机。
+function exitEditMode() { editRequested.value = false; }
+function handleEditorEscape(event: KeyboardEvent) {
+  if (event.key !== "Escape" || !editRequested.value) return;
+  editRequested.value = false;
+}
 // B-079: 移动端默认只读查看（inline 编辑器工具条多行挤压正文），点「编辑本文」显式进入。
 const inlineEditing = computed(
   () => Boolean(props.canEdit && props.draftOwner && !codeLabReading.value && editRequested.value),
@@ -745,6 +752,7 @@ watch(() => [props.article.id, props.canTakeNotes], () => {
 }, { immediate: true });
 watch([annotationNotes, publicAnnotations, inlineEditing], () => nextTick(scheduleHighlights));
 onMounted(() => {
+  window.addEventListener("keydown", handleEditorEscape, true);
   if (articleThemeRef.value) {
     annotationObserver = new MutationObserver(scheduleHighlights);
     annotationObserver.observe(articleThemeRef.value, { childList: true, characterData: true, subtree: true });
@@ -763,6 +771,7 @@ onMounted(() => {
   scheduleHighlights();
 });
 onBeforeUnmount(() => {
+  window.removeEventListener("keydown", handleEditorEscape, true);
   labDock.value = null;
   cancelAnimationFrame(codeActionFrame);
   commentSectionObserver?.disconnect();
@@ -828,6 +837,7 @@ defineExpose({ confirmLeave: leaveEditor });
         <span>/</span>
         <span>{{ article.category?.name || "未分类" }}</span>
       </div>
+      <el-button v-if="inlineEditing" class="exit-edit-button" size="small" @click="exitEditMode">退出编辑（Esc）</el-button>
       <nav v-if="collectionContext" class="collection-context-bar" aria-label="所属目录">
         <router-link
           class="collection-link"
@@ -1179,4 +1189,7 @@ defineExpose({ confirmLeave: leaveEditor });
   .collection-context-bar { flex-direction: column; align-items: flex-start; }
   .collection-neighbor { max-width: 100%; white-space: normal; }
 }
+
+/* B-087: 退出编辑按钮（header 右侧） */
+.exit-edit-button { margin-left: auto; flex: none; }
 </style>
