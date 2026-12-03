@@ -7307,4 +7307,6 @@ img {
   .article-annotations .annotation-toggle { max-width: 30px; padding: 8px 4px; }
   /* 标题继续收紧 */
   .article-title { font-size: 20px; }
+  /* B-096: 高亮与评论侧栏移动端整体隐藏（底部评论区保留，评论功能不受影响） */
+  .article-annotations { display: none !important; }
 }
