@@ -270,42 +270,6 @@ def _resolve_category(name: str):
     return ArticleCategory.objects.get_or_create(name=name[:80])[0]
 
 
-def apply_change(change: dict) -> tuple[str, str]:
-    """应用单条变更，返回 (result, slug)。result: created/updated/skipped-lww。"""
-    incoming_at = change.get("updated_at")
-    from django.utils.dateparse import parse_datetime
-
-    incoming_dt = parse_datetime(incoming_at) if incoming_at else None
-    for name in _image_names(change.get("content", ""), change.get("cover_image", "")):
-        data = (change.get("images") or {}).get(name)
-        if data:
-            _ensure_image(name, data)
-    article = BlogArticle.objects.filter(sync_uuid=change["sync_uuid"]).first()
-    if article is None:
-        article = BlogArticle(sync_uuid=change["sync_uuid"])
-        created = True
-    else:
-        created = False
-        if incoming_dt and article.updated_at >= incoming_dt:
-            return ("skipped-lww", article.slug)
-    article.slug = change.get("slug") or article.slug
-    article.title = change.get("title") or article.title
-    article.summary = change.get("summary", "")
-    article.content = change.get("content", "")
-    status = change.get("status")
-    if status in BlogArticle.Status.values:
-        article.status = status
-    article.author_name = change.get("author_name", "")
-    article.code_lab_mode = change.get("code_lab_mode") or "inherit"
-    article.cover_image = change.get("cover_image", "")
-    article.category = _resolve_category(change.get("category", ""))
-    article.save()
-    article.tags.set([ArticleTag.objects.get_or_create(name=n[:60])[0] for n in change.get("tags", [])])
-    if incoming_dt:
-        BlogArticle.objects.filter(pk=article.pk).update(updated_at=incoming_dt)
-    return ("created" if created else "updated", article.slug)
-
-
 def missing_images(article: BlogArticle, remote_list: list[dict]) -> list[dict]:
     """对端报告缺失的图片 → 返回 {name: base64}（受 MAX_PUSH_BYTES 约束）。"""
     want = {item["name"] for item in remote_list}
