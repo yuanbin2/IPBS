@@ -9,6 +9,7 @@
 
 import base64
 import hashlib
+import json
 import re
 from pathlib import Path
 
@@ -166,6 +167,7 @@ def missing_images(article: BlogArticle, remote_list: list[dict]) -> list[dict]:
 
 import base64
 import hashlib
+import json
 import re
 from pathlib import Path
 
@@ -349,6 +351,70 @@ def _local_image_payload(names) -> dict:
     return payload
 
 
+
+def _sync_credentials() -> tuple[str, str]:
+    """线上地址 + 登录凭据（.env: BLOG_SYNC_TARGET_URL/USERNAME/PASSWORD）。"""
+    from django.conf import settings
+
+    target = str(getattr(settings, "BLOG_SYNC_TARGET_URL", "") or "").rstrip("/")
+    username = str(getattr(settings, "BLOG_SYNC_USERNAME", "") or "")
+    password = str(getattr(settings, "BLOG_SYNC_PASSWORD", "") or "")
+    if not (target and username and password):
+        raise RuntimeError("Set BLOG_SYNC_TARGET_URL / BLOG_SYNC_USERNAME / BLOG_SYNC_PASSWORD")
+    return target, username, password
+
+
+def _sync_headers() -> tuple[dict, str]:
+    import requests as _requests
+
+    target, username, password = _sync_credentials()
+    response = _requests.post(
+        f"{target}/api/agent/auth/login/",
+        json={"username": username, "password": password},
+        timeout=20,
+    )
+    response.raise_for_status()
+    access = response.json().get("access")
+    if not access:
+        raise RuntimeError("sync login failed: no access token")
+    return {"Authorization": f"Bearer {access}", "Content-Type": "application/json"}, target
+
+
+def _watermark_file():
+    from django.conf import settings
+
+    return Path(settings.BASE_DIR) / ".sync-watermark.json"
+
+
+def _load_watermark() -> dict:
+    file = _watermark_file()
+    if file.exists():
+        return json.loads(file.read_text(encoding="utf-8"))
+    return {"pushed_at": None, "pulled_at": None}
+
+
+def _save_watermark(data: dict) -> None:
+    _watermark_file().write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _local_image_payload(names) -> dict:
+    from django.core.files.storage import storages
+
+    payload, total = {}, 0
+    for name in names:
+        try:
+            with storages["blog_media"].open(f"blog/{name}", "rb") as handle:
+                raw = handle.read()
+        except Exception:
+            continue
+        encoded = base64.b64encode(raw).decode()
+        total += len(encoded)
+        if total > MAX_PUSH_BYTES:
+            break
+        payload[name] = encoded
+    return payload
+
+
 def push_local_changes() -> str:
     """本地变更 → 线上（两段式）。返回摘要行。"""
     import requests
@@ -372,11 +438,15 @@ def push_local_changes() -> str:
     )
     response.raise_for_status()
     report = response.json()
-    watermark["pushed_at"] = max((c["updated_at"] for c in changes), default=watermark.get("pushed_at"))
-    _save_watermark(watermark)
+    failed = report.get("failed", [])
+    # B-091 修正：只有零失败才推进水位，否则失败条目会被永久跳过。
+    if not failed:
+        watermark["pushed_at"] = max((c["updated_at"] for c in changes), default=watermark.get("pushed_at"))
+        _save_watermark(watermark)
+    details = "; ".join(f"{item.get('slug')}: {item.get('error', '')[:80]}" for item in failed[:3])
     return (
         f"push: applied={len(report.get('applied', []))} skipped={len(report.get('skipped', []))} "
-        f"failed={len(report.get('failed', []))}"
+        f"failed={len(failed)} {details}"
     )
 
 

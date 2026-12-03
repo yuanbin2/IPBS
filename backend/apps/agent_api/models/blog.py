@@ -49,6 +49,8 @@ class BlogArticle(models.Model):
     slug = models.SlugField(max_length=220, unique=True, allow_unicode=True)
     author_name = models.CharField(max_length=80, blank=True, default="")
     summary = models.TextField(blank=True)
+    # B-091: 跨环境同步稳定键（slug 可改名不能做主键；迁移 0054 存量回填）
+    sync_uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
     cover_image = models.TextField(blank=True, default="")
     content = models.TextField()
     code_lab_mode = models.CharField(max_length=12, choices=CodeLabMode.choices, default=CodeLabMode.INHERIT)

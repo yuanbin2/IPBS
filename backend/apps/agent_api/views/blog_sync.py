@@ -2,6 +2,7 @@
 
 from rest_framework import status
 from rest_framework.response import Response
+from django.utils.timezone import now
 from rest_framework.views import APIView
 
 from ..services.blog_sync import apply_change, changed_articles, missing_images, serialize_change
@@ -69,7 +70,7 @@ class BlogSyncChangesView(APIView):
             return error
         since = request.query_params.get("since")
         changes = [serialize_change(a) for a in changed_articles(since)[:200]]
-        return Response({"changes": changes, "server_time": request and __import__("django.utils.timezone", fromlist=["now"]).now().isoformat()})
+        return Response({"changes": changes, "server_time": now().isoformat()})
 
 
 class BlogSyncFetchImagesView(APIView):
