@@ -7309,4 +7309,18 @@ img {
   .article-title { font-size: 20px; }
   /* B-096: 高亮与评论侧栏移动端整体隐藏（底部评论区保留，评论功能不受影响） */
   .article-annotations { display: none !important; }
+  /* B-097: 顶部按钮统一全宽纵排（根治高低不齐/错位） */
+  .article-header { flex-wrap: wrap; gap: 8px; }
+  .article-header .back-button,
+  .article-header .el-button {
+    margin-left: 0;
+    flex: 1 1 100%;
+    width: 100%;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  .article-actions-bar { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .article-actions-bar .el-button { margin-left: 0; width: 100%; justify-content: center; }
+  /* 代码实验台按钮与右下悬浮球重复——操作条里的隐藏 */
+  .article-actions-bar .lab-toggle-button { display: none !important; }
 }

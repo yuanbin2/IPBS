@@ -914,7 +914,7 @@ defineExpose({ confirmLeave: leaveEditor });
       </nav>
       <div class="article-actions-bar">
         <el-button v-if="codeLabReading && canEdit" @click="closeCodeLab(); codeLabReading = false">返回编辑</el-button>
-        <el-button @click="codeLabOpen ? closeCodeLab() : openCodeLab()">{{ codeLabOpen ? '收起实验台' : '代码实验台' }}</el-button>
+        <el-button class="lab-toggle-button" @click="codeLabOpen ? closeCodeLab() : openCodeLab()">{{ codeLabOpen ? '收起实验台' : '代码实验台' }}</el-button>
         <ThemeSwitcher />
         <el-button class="action-secondary" v-if="canTakeNotes" :icon="Notebook" @pointerdown="captureSelection" @click="takeNote">笔记本</el-button>
         <el-button type="primary" :icon="ChatDotRound" @click="$emit('askAgent', article)">让 Agent 总结</el-button>
