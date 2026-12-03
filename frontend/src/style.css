@@ -7273,3 +7273,38 @@ img {
   /* 代码实验台 tab 条不遮挡 */
   .article-lab-tabs { flex-wrap: wrap; }
 }
+
+
+/* --- B-095 移动端文章页布局重构：文档流滚动 + 操作条收纳 ------------------- */
+@media (max-width: 768px) {
+  /* 根治「不能滑动」：放弃 fixed+内滚双层结构，回归文档流原生滚动 */
+  .article-detail-fullscreen {
+    position: static;
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+    display: block;
+  }
+  .article-content-wrapper,
+  .article-content-wrapper.has-outline,
+  .article-content-wrapper.has-code-lab {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+  .article-main {
+    height: auto;
+    overflow: visible;
+    max-width: 100%;
+  }
+  /* header/操作条按钮防竖排 + 紧凑 */
+  .article-header .back-button { white-space: nowrap; }
+  .article-actions-bar { flex-wrap: wrap; gap: 8px; }
+  .article-actions-bar .el-button { margin-left: 0; white-space: nowrap; }
+  /* 次要操作（笔记本/同步知识库/删除）移动端收纳隐藏，保留实验台/Agent 总结/收藏/退出 */
+  .article-actions-bar .action-secondary { display: none !important; }
+  /* 高亮与评论折叠开关贴边更窄 */
+  .article-annotations .annotation-toggle { max-width: 30px; padding: 8px 4px; }
+  /* 标题继续收紧 */
+  .article-title { font-size: 20px; }
+}

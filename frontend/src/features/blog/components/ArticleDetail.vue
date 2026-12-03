@@ -916,9 +916,10 @@ defineExpose({ confirmLeave: leaveEditor });
         <el-button v-if="codeLabReading && canEdit" @click="closeCodeLab(); codeLabReading = false">返回编辑</el-button>
         <el-button @click="codeLabOpen ? closeCodeLab() : openCodeLab()">{{ codeLabOpen ? '收起实验台' : '代码实验台' }}</el-button>
         <ThemeSwitcher />
-        <el-button v-if="canTakeNotes" :icon="Notebook" @pointerdown="captureSelection" @click="takeNote">笔记本</el-button>
+        <el-button class="action-secondary" v-if="canTakeNotes" :icon="Notebook" @pointerdown="captureSelection" @click="takeNote">笔记本</el-button>
         <el-button type="primary" :icon="ChatDotRound" @click="$emit('askAgent', article)">让 Agent 总结</el-button>
         <el-button
+          class="action-secondary"
           v-if="canSync && !article.knowledge_document_id"
           :loading="publishing"
           @click="$emit('sync', article)"
@@ -926,6 +927,7 @@ defineExpose({ confirmLeave: leaveEditor });
           同步到知识库
         </el-button>
         <el-button
+          class="action-secondary"
           v-if="canDelete"
           type="danger"
           plain
