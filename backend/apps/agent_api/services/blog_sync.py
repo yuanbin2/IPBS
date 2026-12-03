@@ -101,7 +101,17 @@ def _resolve_category(name: str):
     # 自建 get_or_create 会因 slug="" 互撞触发 articlecategory_slug_key 唯一约束）。
     from .blog import get_or_create_category
 
-    return get_or_create_category(name)
+    try:
+        return get_or_create_category(name)
+    except Exception as exc:
+        # B-091 容错：分类创建冲突（服务器存在空 slug 分类等存量脏数据）时
+        # 降级为无分类同步——文章本体优先，分类可后补，不阻塞同步主链路。
+        import logging
+
+        logging.getLogger("blog_sync").warning(
+            "category resolve failed (%s): %s", name[:40], str(exc)[:120]
+        )
+        return None
 
 
 def apply_change(change: dict) -> tuple[str, str]:
