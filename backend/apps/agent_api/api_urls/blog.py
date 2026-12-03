@@ -2,20 +2,20 @@ from django.urls import path
 
 from ..views.blog_agent import BlogAgentChatView
 from ..views.blog_articles import (
+    BlogArticleDetailView,
     BlogArticleUserStateView,
     BlogUserArticleListView,
+    BlogArticleDiscoverView,
+    BlogArticleListCreateView,
+    BlogArticlePublishView,
+    BlogArticleRelatedView,
+    BlogImageUploadView,
 )
 from ..views.blog_sync import (
     BlogSyncApplyView,
     BlogSyncChangesView,
     BlogSyncFetchImagesView,
     BlogSyncManifestsView,
-    BlogArticleDetailView,
-    BlogArticleDiscoverView,
-    BlogArticleListCreateView,
-    BlogArticlePublishView,
-    BlogArticleRelatedView,
-    BlogImageUploadView,
 )
 from ..views.blog_code_lab import BlogCodeLabArticlePolicyView, BlogCodeLabCapabilitiesView, BlogCodeLabPolicyView
 from ..views.blog_collections import (
