@@ -117,6 +117,11 @@
 - 覆盖：slice=entity 20 / multi_hop 8 / no_answer 10 / ambiguous 6 / permission 6；split=tune 20 / verify 30；expect=answer 30 / refuse 10 / clarify 3 / permission 7。
 - 待办：人工抽查 ≥10 题确认 gold/expect 标注后改 `annotation_status=frozen`；接入真实 embedding/回答评测（T010）。
 
+### 2026-12-03 · T010 首版真实跑分（完成——负结果基线 v1）
+- 产出：`backend/apps/agent_api/eval_data/ea_eval_run_20261203.json`（逐题 raw）+ `docs/I-025-企业Agent平台首版评测跑分.md`（报告）。
+- 结果：entity 6/20、multi_hop 1/8、no_answer 6/10（拒答与召回失败耦合，待逐题区分）；ambiguous/permission 记录 observed。
+- 关键发现：检索层 gold 命中率 30% 是主瓶颈；延迟 5~10s/题；基线 v1 已冻结为对照（FR-005 硬门槛：改进必须对照本基线）。
+
 
 业务任务初始均未因本文件创建而完成。下表首条只记录 SDD 整理。
 

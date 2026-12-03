@@ -74,7 +74,7 @@ class Command(BaseCommand):
                 if key and any(key in t or t[:14] in gold_title for t in sources_titles):
                     hits.append(gold_title)
             if expect == "answer":
-                verdict = "pass_hit" if hits else ("pass_no_hit" if REFUSE_MARKERS in answer_text and False else "fail_miss")
+                verdict = "pass_hit" if hits else "fail_miss"
             elif expect == "refuse":
                 low = answer_text.lower()
                 verdict = "pass_refuse" if (not sources_titles or any(m in answer_text for m in REFUSE_MARKERS)) else "fail_answered"
