@@ -1243,8 +1243,12 @@ defineExpose({ confirmLeave: leaveEditor });
 }
 .collection-neighbor:hover { background: #eef3f1; }
 @media (max-width: 720px) {
-  .collection-context-bar { flex-direction: column; align-items: flex-start; }
-  .collection-neighbor { max-width: 100%; white-space: normal; }
+  /* B-090: 集合导航条移动端自适应——长标题单行省略（原 white-space:normal
+     会让上一篇/下一篇完整展开堆叠，占满首屏挤压正文） */
+  .collection-context-bar { flex-direction: column; align-items: stretch; gap: 6px; }
+  .collection-neighbor { max-width: 100%; white-space: nowrap; text-overflow: ellipsis; }
+  .collection-link { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .collection-path { display: none; }
 }
 
 /* B-087: 退出编辑按钮（header 右侧） */
