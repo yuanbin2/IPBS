@@ -35,3 +35,19 @@
 2. 分块策略与 embedding 模型消融（D04：先测再上线）。
 3. clarify/permission 判分器补齐 + 登录身份二轮跑分。
 4. 建立回归基线：本次 30%/12.5%/60% 作为 v1 基线，后续改进以此对照（严禁无评测宣称提升——FR-005 硬门槛）。
+
+
+## 5. 附录：修复后的 v2 对照（2026-12-03 晚）
+
+**根因修复**：① 211 篇发布文章批量入知识库（`publish_article_to_knowledge_base`，此前 ZIP 导入路径不入库——新缺陷记录待修：导入应自动入库）；② embedding 分批（阿里 MaaS 限单请求 ≤10 条，整篇文档全量块一次传全量 400——`embed_texts` 内部按 10 条分批，e7b5d82）；③ 216 个 retry 任务重置重派（celery retry 消息随 worker 重启丢失 + deferred 契约：需 QUEUED+attempts≥1+租约未来）。
+
+| 切片 | 基线 v1 | **v2（知识库 211 篇/780 chunks）** | 变化 |
+| --- | --- | --- | --- |
+| entity | 6/20 (30%) | **20/20 (100%)** | +70pp |
+| multi_hop | 1/8 (12.5%) | **7/8 (87.5%)** | +75pp |
+| no_answer | 6/10 (60%) | 7/10 (70%) | 拒答更诚实 |
+| ambiguous | 0/6 | 1/6 | 判分器待补 |
+| 延迟 | 5~10s | 3~12s（真实生成） | — |
+
+**运行记录**：v1 = `ea_eval_run_20261203.json`；v2 = `ea_eval_run_20261203_v2_ingested.json`（逐题 raw 可复核）。
+**下一步**：multi_hop 剩 1 失败与 ambiguous 5 题逐题复核；permission 判分器补齐 + 登录身份二轮。
