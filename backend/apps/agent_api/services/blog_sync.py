@@ -106,14 +106,26 @@ def apply_change(change: dict) -> tuple[str, str]:
     from django.utils.dateparse import parse_datetime
 
     incoming_dt = parse_datetime(incoming_at) if incoming_at else None
+    images = change.get("images") or {}
+    if isinstance(images, list):
+        images = {}  # 清单形态（name+sha）不含内容，图片按需另行传输
     for name in _image_names(change.get("content", ""), change.get("cover_image", "")):
-        data = (change.get("images") or {}).get(name)
+        data = images.get(name)
         if data:
             _ensure_image(name, data)
     article = BlogArticle.objects.filter(sync_uuid=change["sync_uuid"]).first()
     if article is None:
-        article = BlogArticle(sync_uuid=change["sync_uuid"])
-        created = True
+        # B-091: 同 slug 已存在但 uuid 不同 = ZIP 导入时代形成的两端双身份 → 合并认领，
+        # 避免 slug 唯一约束冲突；合并后按 LWW 走 updated 路径。
+        clash = BlogArticle.objects.filter(slug=change.get("slug")).first()
+        if clash is not None:
+            clash.sync_uuid = change["sync_uuid"]
+            clash.save(update_fields=["sync_uuid"])
+            article = clash
+            created = False
+        else:
+            article = BlogArticle(sync_uuid=change["sync_uuid"])
+            created = True
     else:
         created = False
         if incoming_dt and article.updated_at >= incoming_dt:
@@ -481,6 +493,7 @@ def pull_remote_changes() -> str:
         fetched.raise_for_status()
         images = fetched.json().get("images", {})
         for change in changes:
+            # 统一覆盖为 dict（含缺失图内容；本地已有的图不在 dict 里 → apply 时跳过落盘）
             change["images"] = images
     applied, skipped, failed = [], [], []
     for change in changes:
