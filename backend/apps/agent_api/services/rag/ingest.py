@@ -223,11 +223,17 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
             # B-073 附带修复：langchain OpenAIEmbeddings 会用 tiktoken 把输入转成 token-id
             # 数组，MaaS /embeddings 只接受字符串数组（400: input must be an array of
             # strings）。改为直连 OpenAI SDK 发送原始字符串列表。
+            # B-094: 阿里云 MaaS 限制单请求 ≤10 条（batch size is invalid, it should
+            # not be larger than 10），整篇文档的块一次传会全量 400——按 10 条分批。
             from openai import OpenAI
 
             client = OpenAI(api_key=api_key, base_url=base_url, timeout=60, max_retries=2)
-            response = client.embeddings.create(model=model, input=texts)
-            vectors = [item.embedding for item in response.data]
+            vectors = []
+            batch_limit = 10
+            for start in range(0, len(texts), batch_limit):
+                batch = texts[start : start + batch_limit]
+                response = client.embeddings.create(model=model, input=batch)
+                vectors.extend(item.embedding for item in response.data)
         except Exception as exc:
             provider = urlparse(base_url).hostname or "unknown-provider"
             logger.warning(
