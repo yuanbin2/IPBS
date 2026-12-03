@@ -97,7 +97,11 @@ def _ensure_image(name: str, data_b64: str) -> bool:
 def _resolve_category(name: str):
     if not name:
         return None
-    return ArticleCategory.objects.get_or_create(name=name[:80])[0]
+    # B-091: 复用官方 get_or_create_category（unique_slug 处理 slug 冲突，
+    # 自建 get_or_create 会因 slug="" 互撞触发 articlecategory_slug_key 唯一约束）。
+    from .blog import get_or_create_category
+
+    return get_or_create_category(name)
 
 
 def apply_change(change: dict) -> tuple[str, str]:
