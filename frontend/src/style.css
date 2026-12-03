@@ -7324,3 +7324,28 @@ img {
   /* 代码实验台按钮与右下悬浮球重复——操作条里的隐藏 */
   .article-actions-bar .lab-toggle-button { display: none !important; }
 }
+
+
+/* --- B-098 知识库文档卡片移动端：标题换行防横向溢出 ----------------------- */
+@media (max-width: 768px) {
+  .document-card {
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .doc-info {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    flex: none;
+  }
+  .doc-info h3 {
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    text-overflow: unset;
+  }
+  .doc-meta { flex-wrap: wrap; }
+  .doc-actions { width: 100%; }
+}
