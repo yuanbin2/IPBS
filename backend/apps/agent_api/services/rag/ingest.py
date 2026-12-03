@@ -237,10 +237,11 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
         except Exception as exc:
             provider = urlparse(base_url).hostname or "unknown-provider"
             logger.warning(
-                "rag_embedding_request_failed provider=%s model=%s error_class=%s fallback=denied",
+                "rag_embedding_request_failed provider=%s model=%s error_class=%s fallback=denied input_repr=%s",
                 provider,
                 model,
                 type(exc).__name__,
+                repr(texts)[:220],  # B-094 临时诊断
             )
             raise EmbeddingRequestError(type(exc).__name__) from exc
     else:
