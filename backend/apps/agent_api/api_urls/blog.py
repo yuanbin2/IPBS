@@ -4,6 +4,12 @@ from ..views.blog_agent import BlogAgentChatView
 from ..views.blog_articles import (
     BlogArticleUserStateView,
     BlogUserArticleListView,
+)
+from ..views.blog_sync import (
+    BlogSyncApplyView,
+    BlogSyncChangesView,
+    BlogSyncFetchImagesView,
+    BlogSyncManifestsView,
     BlogArticleDetailView,
     BlogArticleDiscoverView,
     BlogArticleListCreateView,
@@ -142,6 +148,10 @@ urlpatterns = [
     path("blog/articles/<str:slug>/related/", BlogArticleRelatedView.as_view(), name="blog-article-related"),
     path("blog/articles/<str:slug>/state/", BlogArticleUserStateView.as_view(), name="blog-article-user-state"),
     path("blog/user-states/", BlogUserArticleListView.as_view(), name="blog-user-article-list"),
+    path("blog/sync/manifests/", BlogSyncManifestsView.as_view(), name="blog-sync-manifests"),
+    path("blog/sync/apply/", BlogSyncApplyView.as_view(), name="blog-sync-apply"),
+    path("blog/sync/changes/", BlogSyncChangesView.as_view(), name="blog-sync-changes"),
+    path("blog/sync/fetch-images/", BlogSyncFetchImagesView.as_view(), name="blog-sync-fetch-images"),
     path("blog/articles/<str:slug>/", BlogArticleDetailView.as_view(), name="blog-article-detail"),
     path("blog/articles/<str:slug>/publish/", BlogArticlePublishView.as_view(), name="blog-article-publish"),
     path("blog/articles/<str:slug>/comments/", BlogCommentCreateView.as_view(), name="blog-comment-create"),
