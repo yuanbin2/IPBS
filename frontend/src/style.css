@@ -7253,3 +7253,23 @@ img {
 @media (max-width: 768px) {
   .article-edit-entry { display: flex; justify-content: center; padding: var(--space-3) 0; }
 }
+
+/* --- B-089 移动端文章页：目录栏遮挡与 header 紧凑化 ------------------- */
+@media (max-width: 768px) {
+  /* 目录侧栏 230px 固定占宽——移动端隐藏，正文全宽（阅读优先） */
+  .article-content-wrapper.has-outline .article-outline,
+  .article-content-wrapper .article-outline {
+    display: none !important;
+  }
+  .article-content-wrapper.has-outline { display: block; }
+  /* header 紧凑：隐藏面包屑 context（窄屏价值低），一行放下返回/收藏/退出 */
+  .article-header { min-height: 46px; padding: var(--space-2) 10px; }
+  .article-header-context { display: none; }
+  .article-header .back-button { padding: 6px 8px; font-size: 12px; }
+  /* 正文呼吸感 */
+  .article-main { padding: var(--space-4) 14px var(--space-8); }
+  .article-title { font-size: 22px; line-height: 1.35; }
+  .article-actions-bar { flex-wrap: wrap; }
+  /* 代码实验台 tab 条不遮挡 */
+  .article-lab-tabs { flex-wrap: wrap; }
+}
