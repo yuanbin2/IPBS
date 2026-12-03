@@ -57,7 +57,8 @@ class BlogSyncApplyView(APIView):
                 result, slug = apply_change(change)
                 (applied if result in {"created", "updated"} else skipped).append({"result": result, "slug": slug})
             except Exception as exc:
-                failed.append({"slug": change.get("slug"), "error": str(exc)[:200]})
+                import traceback
+                failed.append({"slug": change.get("slug"), "error": traceback.format_exc()[-700:]})  # B-091 临时调试
         return Response({"applied": applied, "skipped": skipped, "failed": failed})
 
 
