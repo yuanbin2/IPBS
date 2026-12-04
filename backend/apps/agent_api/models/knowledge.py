@@ -51,15 +51,25 @@ class Document(models.Model):
     chunk_count = models.PositiveIntegerField(default=0)
     desired_ingestion_generation = models.PositiveIntegerField(default=0)
     active_ingestion_generation = models.PositiveIntegerField(default=0)
+    # B-104/T007: 来源版本与去重（FR-004）——内容变更 source_version+1 并重排；
+    # 同指纹幂等；tombstone 保留记录但退出检索（撤权/删除语义）。
+    source_version = models.PositiveIntegerField(default=1)
+    content_fingerprint = models.CharField(max_length=64, blank=True, default="")
+    tombstone = models.BooleanField(default=False)
+    tombstone_reason = models.CharField(max_length=120, blank=True, default="")
     ingestion_error_code = models.CharField(max_length=80, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
-    class Meta:
-        ordering = ["-created_at"]
-
     def __str__(self) -> str:
         return self.title
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["knowledge_base", "content_fingerprint"], name="doc_kb_fingerprint_idx"),
+            models.Index(fields=["tombstone"], name="doc_tombstone_idx"),
+        ]
 
 
 class DocumentChunk(models.Model):

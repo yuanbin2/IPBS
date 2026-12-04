@@ -163,7 +163,11 @@ def search_pgvector(
 ) -> list[VectorMatch]:
     if not should_use_pgvector():
         return []
-    filters: list[str] = ["d.status = 'ready'", "c.ingestion_generation = d.active_ingestion_generation"]
+    filters: list[str] = [
+        "d.status = 'ready'",
+        "c.ingestion_generation = d.active_ingestion_generation",
+        "d.tombstone = false",  # B-104/T007: 墓碑退出检索
+    ]
     params: list[object] = []
     dimensions = len(query_vector)
     if dimensions != identity.vector_dimensions:

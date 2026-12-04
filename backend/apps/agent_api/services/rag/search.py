@@ -410,7 +410,9 @@ def search_knowledge_base_with_django_vectors(
     knowledge_base_id: int | None = None,
     workspace_key: str | None = None,
 ) -> list[SearchResult]:
-    records = EmbeddingRecord.objects.select_related("chunk", "chunk__document", "chunk__knowledge_base")
+    records = EmbeddingRecord.objects.select_related("chunk", "chunk__document", "chunk__knowledge_base").filter(
+        chunk__document__tombstone=False  # B-104/T007: 墓碑文档退出检索
+    )
     if knowledge_base_id:
         records = records.filter(chunk__knowledge_base_id=knowledge_base_id)
     if workspace_key:

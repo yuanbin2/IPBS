@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import math
 import os
@@ -314,3 +315,65 @@ def normalized_embedding_base_url() -> str:
     if base_url.startswith("http//"):
         return base_url.replace("http//", "http://", 1)
     return base_url
+
+
+# ==================== B-104/T007: 来源版本与去重（FR-004） ====================
+
+def document_fingerprint(text: str) -> str:
+    """内容指纹（sha256 前 16 位）——同指纹即同一版本，不重复入库。"""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def upsert_document_version(knowledge_base, title: str, text: str, content_type: str = "text/markdown", document=None):
+    """版本化入库：同指纹幂等跳过；内容变更 source_version+1 并触发新代际。
+
+    返回 (document, action)：action ∈ created / unchanged / updated。
+    """
+    from ...models import Document
+
+    fingerprint = document_fingerprint(text)
+    # 1) 幂等：同 KB 同指纹的非墓碑文档已存在
+    existing = Document.objects.filter(
+        knowledge_base=knowledge_base, content_fingerprint=fingerprint, tombstone=False
+    ).exclude(pk=document.pk if document else None).first()
+    if existing is not None:
+        if document and document.pk != existing.pk:
+            # 调用方携带了旧 document（如博客关联）——转指到已存在的版本，旧文档墓碑化避免重复检索
+            document.tombstone = True
+            document.tombstone_reason = "dedup-merged"
+            document.save(update_fields=["tombstone", "tombstone_reason"])
+            return existing, "dedup-merged"
+        return existing, "unchanged"
+
+    target = document or Document.objects.filter(
+        knowledge_base=knowledge_base, title=f"博客：{title}" if title else title
+    ).first()
+    created = target is None
+    if target is None:
+        target = Document(knowledge_base=knowledge_base, title=title)
+    changed = created or target.content_fingerprint != fingerprint
+    target.content_fingerprint = fingerprint
+    if changed:
+        target.source_version = (target.source_version or 1) + (0 if created else 1)
+        target.title = title
+        target.content_text = text
+        target.content_type = content_type
+        target.desired_ingestion_generation += 1  # 新代际 → 重排入库
+        target.save()
+        from ..ingestion_jobs import schedule_document_ingestion
+
+        schedule_document_ingestion(target)
+    else:
+        target.save()
+    action = "created" if created else ("updated" if changed else "unchanged")
+    return target, action
+
+
+def tombstone_document(document, reason: str) -> None:
+    """墓碑删除：保留记录（审计/防复活）但退出检索。"""
+    from ...models import Document
+
+    document.tombstone = True
+    document.tombstone_reason = reason[:120]
+    document.save(update_fields=["tombstone", "tombstone_reason"])
+    logger.info("document_tombstoned id=%s reason=%s", document.id, reason[:60])

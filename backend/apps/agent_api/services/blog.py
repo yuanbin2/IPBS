@@ -211,22 +211,25 @@ def publish_article_to_knowledge_base(article: BlogArticle) -> BlogArticle:
     document = article.knowledge_document
     content = article_to_knowledge_text(article)
 
-    if document is None:
-        document = Document.objects.create(
-            knowledge_base=knowledge_base,
-            title=f"博客：{article.title}",
-            content_text=content,
-            content_type="text/markdown",
-        )
-    else:
-        document.knowledge_base = knowledge_base
-        document.title = f"博客：{article.title}"
-        document.content_text = content
-        document.content_type = "text/markdown"
-        document.save(update_fields=["knowledge_base", "title", "content_text", "content_type", "updated_at"])
+    # B-104/T007: 版本化入库——同指纹幂等跳过（不重复重排），内容变更自动新代际
+    document, action = upsert_document_version(
+        knowledge_base,
+        article.title,
+        content,
+        content_type="text/markdown",
+        document=document,
+    )
 
     document.workspace_key = article.workspace_key
     document.save(update_fields=["workspace_key", "updated_at"])
+    if action == "unchanged":
+        article.knowledge_document = document
+        if article.status != BlogArticle.Status.PUBLISHED:
+            article.status = BlogArticle.Status.PUBLISHED
+        if article.published_at is None:
+            article.published_at = timezone.now()
+        article.save(update_fields=["knowledge_document", "status", "published_at", "updated_at"])
+        return article
     schedule_document_ingestion(document)
     article.knowledge_document = document
     if article.status != BlogArticle.Status.PUBLISHED:
