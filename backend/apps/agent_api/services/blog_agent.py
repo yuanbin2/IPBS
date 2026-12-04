@@ -26,6 +26,7 @@ from .blog_article_summary import (
     ordered_article_chunks,
     summarize_full_article,
 )
+from agent.llm_gateway import invoke_with_gateway
 from .llm_support import (
     build_openai_chat,
     empty_token_usage,
@@ -461,12 +462,16 @@ class PublicBlogAgent:
             ]
         )
         with model_purpose("public_blog_answer"):
-            return (prompt | self.llm).invoke(
+            # B-102/T011: 经网关执行——有界重试/熔断/备用模型切换
+            return invoke_with_gateway(
+                prompt,
                 {
                     "question": question,
                     "source_context": self._format_sources(sources),
                     "history": self._format_history(history),
-                }
+                },
+                build_llm=self._build_llm_model,
+                purpose="public_blog_answer",
             )
 
     @staticmethod
@@ -502,12 +507,16 @@ class PublicBlogAgent:
         )
 
     def _build_llm(self):
+        return self._build_llm_model(os.getenv("OPENAI_MODEL", "gpt-4o-mini"))
+
+    def _build_llm_model(self, model: str):
+        """B-102/T011: 网关按模型名重建实例（主/备同构造）。"""
         api_key = os.getenv("OPENAI_API_KEY")
         if not api_key:
             return None
         return build_openai_chat(
             api_key=api_key,
-            model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
+            model=model,
             base_url=normalized_openai_base_url("https://poloai.top/v1/"),
             temperature=0,
         )

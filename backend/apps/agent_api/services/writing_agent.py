@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_openai import ChatOpenAI
+from agent.llm_gateway import invoke_with_gateway
 
 from agent.model_accounting import model_purpose
 
@@ -77,6 +78,24 @@ class BlogWritingAgent:
             max_retries=0,
         )
 
+    def _build_llm_model(self, model: str):
+        """B-102/T011: 网关备用模型按名重建。"""
+        api_key = os.getenv("OPENAI_API_KEY")
+        if not api_key:
+            return None
+        base_url = (
+            os.getenv("BLOG_WRITING_AGENT_BASE_URL", "").strip()
+            or os.getenv("OPENAI_BASE_URL", "").strip()
+            or "https://api.openai.com/v1"
+        )
+        return ChatOpenAI(
+            model=model,
+            api_key=api_key,
+            base_url=self._normalize_base_url(base_url),
+            temperature=0.35,
+            max_retries=0,
+        )
+
     def generate(self, *, mode: str, instruction: str, draft: dict[str, str]) -> WritingAgentResult:
         if mode not in WRITING_MODES:
             raise ValueError("unsupported writing mode")
@@ -107,7 +126,9 @@ class BlogWritingAgent:
             ]
         )
         with model_purpose("writing_assistant"):
-            message = (prompt | self.llm).invoke(
+            # B-102/T011: 经网关执行——主模型失败按 OPENAI_FALLBACK_MODELS 切换
+            message = invoke_with_gateway(
+                prompt,
                 {
                     "mode_instruction": WRITING_MODES[mode],
                     "instruction": instruction or "请结合标题和已有草稿完成当前任务。",
@@ -116,7 +137,9 @@ class BlogWritingAgent:
                     "category": draft.get("category", "") or "（未填写）",
                     "tags": draft.get("tags", "") or "（未填写）",
                     "content": draft.get("content", "") or "（当前没有正文）",
-                }
+                },
+                build_llm=lambda model: self._build_llm_model(model),
+                purpose="writing_assistant",
             )
         markdown = self._clean_markdown(str(message.content))
         if not markdown:
