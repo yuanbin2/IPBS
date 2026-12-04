@@ -29,6 +29,7 @@ class Command(BaseCommand):
         parser.add_argument("--dataset", default="ea_questions_v1")
         parser.add_argument("--limit", type=int, default=0)
         parser.add_argument("--timeout", type=int, default=75)
+        parser.add_argument("--skip-manifest", action="store_true", help="跳过 FR-001 版本校验（仅调试用）")
 
     def handle(self, *args, **options):
         dataset = options["dataset"]
@@ -37,6 +38,11 @@ class Command(BaseCommand):
         target = str(getattr(settings, "BLOG_SYNC_TARGET_URL", "") or "").rstrip("/")
         if not target:
             raise SystemExit("BLOG_SYNC_TARGET_URL required")
+        # FR-001：正式评测必须绑定版本摘要（--skip-manifest 仅调试）
+        if not options.get("skip_manifest"):
+            from django.core.management import call_command
+
+            call_command("release_manifest", "--verify", "artifacts/release_manifest.json")
         questions = json.loads((DATASETS / f"{dataset}.json").read_text(encoding="utf-8"))
         cases = questions["cases"]
         if limit:
