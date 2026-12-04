@@ -421,6 +421,8 @@ watch(activeSlug, async (slug) => {
     articleOpening.value = true;
     try {
       await loadArticle(slug);
+      // B-099: 移动端文档流布局后列表滚动位置会带进文章页——进入文章必须回到顶层
+      window.scrollTo({ top: 0, behavior: "auto" });
     } finally {
       articleOpening.value = false;
     }
