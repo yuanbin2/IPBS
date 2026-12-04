@@ -26,7 +26,7 @@ from .blog_article_summary import (
     ordered_article_chunks,
     summarize_full_article,
 )
-from agent.llm_gateway import invoke_with_gateway
+from .llm_gateway import invoke_with_gateway
 from .llm_support import (
     build_openai_chat,
     empty_token_usage,

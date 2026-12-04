@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_openai import ChatOpenAI
-from agent.llm_gateway import invoke_with_gateway
+from .llm_gateway import invoke_with_gateway
 
 from agent.model_accounting import model_purpose
 
