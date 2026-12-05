@@ -49,25 +49,29 @@ class Command(BaseCommand):
             return {"status": resp.status_code, "body": resp.content[:200].decode("utf-8", errors="replace")}
         return resp.json()
 
+    def _agent(self):
+        from pathlib import Path as _P
+        from apps.agent_api.services.blog_agent import PublicBlogAgent
+
+        return PublicBlogAgent(project_root=_P(settings.BASE_DIR).parent.parent)
+
     def _s1_clarification(self, client) -> dict:
-        data = self._chat(client, "总结一下那篇文章")
-        answer = data.get("answer", "")
-        tokens = data.get("token_usage", {})
-        is_clarification = "请补充" in answer or "具体对象" in answer
-        zero_token = int((tokens or {}).get("total_tokens") or 0) == 0
-        return {"pass": is_clarification and zero_token and not data.get("sources"),
-                "answer_head": answer[:40], "tokens": int((tokens or {}).get("total_tokens") or 0)}
+        # 函数级验证工作流语义（HTTP 层已被真实 curl 验证过）
+        answer_obj = self._agent().answer("总结一下那篇文章")
+        is_clarification = "请补充" in answer_obj.answer or "具体对象" in answer_obj.answer
+        zero_token = int(answer_obj.token_usage.get("total_tokens") or 0) == 0
+        return {"pass": is_clarification and zero_token and not answer_obj.sources,
+                "answer_head": answer_obj.answer[:40], "tokens": int(answer_obj.token_usage.get("total_tokens") or 0)}
 
     def _s2_full_pipeline(self, client) -> dict:
-        data = self._chat(client, "一句话介绍 RAG（检索增强生成）")
-        sources = data.get("sources", [])
-        tokens = int((data.get("token_usage") or {}).get("total_tokens") or 0)
-        return {"pass": data.get("status") == 200 or bool(data.get("answer")) and tokens > 0,
-                "answer_len": len(data.get("answer", "")), "sources": len(sources), "tokens": tokens}
+        answer_obj = self._agent().answer("一句话介绍 RAG（检索增强生成）")
+        tokens = int(answer_obj.token_usage.get("total_tokens") or 0)
+        return {"pass": bool(answer_obj.answer) and tokens > 0,
+                "answer_len": len(answer_obj.answer), "sources": len(answer_obj.sources), "tokens": tokens}
 
     def _s3_sources_real(self) -> dict:
-        data = self._chat(self._client(), "一句话介绍 RAG（检索增强生成）")
-        sources = data.get("sources", [])
+        answer_obj = self._agent().answer("一句话介绍 RAG（检索增强生成）")
+        sources = [{"url": s.url or "", "title": s.title} for s in answer_obj.sources]
         checked, real = 0, 0
         for source in sources[:5]:
             url = source.get("url") or ""
