@@ -44,17 +44,18 @@ const today = computed(() => {
 
 onMounted(async () => {
   try {
-    const [stats, knowledgeBases, observability] = await Promise.allSettled([
+    const [statsResp, knowledgeBases, observability] = await Promise.allSettled([
       requestJson("/api/agent/blog/stats/"),
       requestJson("/api/agent/knowledge-bases/"),
       auth.canViewObservability ? requestJson("/api/agent/observability/") : Promise.resolve(null)
     ]);
 
     // B-120: 概览统计改用聚合端点——分页 API 的数组长度只是第一页（50），不是真实总数
-    if (stats.status === "fulfilled" && stats.value) {
-      stats.value.articleCount = stats.value.published_articles ?? 0;
-      stats.value.kbDocumentCount = stats.value.kb_documents ?? 0;
-      stats.value.kbLinkedArticles = stats.value.kb_linked_articles ?? 0;
+    // 注意：解构变量必须避开组件 stats ref 名（遮蔽会让赋值写到 Promise 结果对象上）
+    if (statsResp.status === "fulfilled" && statsResp.value) {
+      stats.value.articleCount = statsResp.value.published_articles ?? 0;
+      stats.value.kbDocumentCount = statsResp.value.kb_documents ?? 0;
+      stats.value.kbLinkedArticles = statsResp.value.kb_linked_articles ?? 0;
     }
     if (knowledgeBases.status === "fulfilled") {
       stats.value.knowledgeBaseCount = Array.isArray(knowledgeBases.value) ? knowledgeBases.value.length : 0;
