@@ -138,6 +138,21 @@ class PublicBlogAgent:
     def answer(self, question: str, history: list[dict[str, str]] | None = None) -> BlogAgentAnswer:
         question = question.strip()
         history = history or []
+        # B-117/T013: 任务澄清与有界计划（FR-007）——缺参数先澄清（不调 LLM），
+        # 歧义记录进 trace 供灰度观察；其余路径行为不变。
+        try:
+            from .task_planner import analyze_request
+
+            analysis = analyze_request(question, history)
+            if analysis.needs_clarification:
+                return BlogAgentAnswer(
+                    answer=analysis.clarification_question,
+                    sources=[],
+                    trace=[f"clarification_needed slots={analysis.missing_slots}"],
+                    token_usage=empty_token_usage(),
+                )
+        except Exception:
+            pass  # 澄清层不可用 → 主路径不受影响
         # 先做确定性规则过滤，再调用检索或 LLM，避免敏感问题进入提示词。
         blocked_reason = self.block_reason(question)
         if blocked_reason:
