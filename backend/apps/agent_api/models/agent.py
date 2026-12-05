@@ -102,3 +102,38 @@ class AgentRun(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+
+class LongTask(models.Model):
+    """B-115/T023: 通用长任务（FR-012/D07）——租约 fencing + 协作取消 + 幂等提交。"""
+
+    class Status(models.TextChoices):
+        QUEUED = "queued", "Queued"
+        RUNNING = "running", "Running"
+        SUCCEEDED = "succeeded", "Succeeded"
+        FAILED = "failed", "Failed"
+        CANCELLED = "cancelled", "Cancelled"
+
+    workspace_key = models.CharField(max_length=80, default="default-workspace", db_index=True)
+    task_type = models.CharField(max_length=60)
+    payload = models.JSONField(default=dict)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.QUEUED)
+    idempotency_key = models.CharField(max_length=64, unique=True)
+    worker_id = models.CharField(max_length=80, blank=True, default="")
+    lease_expires_at = models.DateTimeField(null=True, blank=True)
+    lease_epoch = models.PositiveIntegerField(default=0)  # fencing：提交结果必须携带匹配 epoch
+    attempts = models.PositiveIntegerField(default=0)
+    max_attempts = models.PositiveIntegerField(default=3)
+    cancel_requested = models.BooleanField(default=False)
+    result = models.JSONField(blank=True, default=None, null=True)
+    error = models.CharField(max_length=200, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["status", "lease_expires_at"], name="longtask_lease_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.task_type}:{self.idempotency_key} [{self.status}]"
