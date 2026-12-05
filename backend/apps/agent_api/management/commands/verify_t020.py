@@ -66,7 +66,9 @@ class Command(BaseCommand):
                 time.sleep(1.0)
             return records
 
-        agent = PublicBlogAgent()
+        from pathlib import Path as _P
+
+        agent = PublicBlogAgent(project_root=_P(settings.BASE_DIR).parent.parent)
         current = PromptArtifact.objects.filter(name="blog-answer", status="current").first()
         v1_body = current.body if current else BLOG_ANSWER_SYSTEM_PROMPT
 
