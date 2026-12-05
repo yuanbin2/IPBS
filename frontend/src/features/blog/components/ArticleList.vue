@@ -64,8 +64,8 @@ function excerpt(text: string, maxLen = 150): string {
         v-for="cat in categories"
         :key="cat.id"
         type="button"
-        :class="['category-chip', { active: activeCategory === cat.slug }]"
-        :aria-current="activeCategory === cat.slug ? 'page' : undefined"
+        :class="['category-chip', { active: cat.slug && activeCategory === cat.slug }]"
+        :aria-current="cat.slug && activeCategory === cat.slug ? 'page' : undefined"
         @click="$emit('filterCategory', cat.slug)"
       >
         {{ cat.name }}
