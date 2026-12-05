@@ -26,7 +26,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         results = {}
-        client = Client()
+        client = self._client()
         results["S1_clarification_free"] = self._s1_clarification(client)
         results["S2_full_pipeline"] = self._s2_full_pipeline(client)
         results["S3_sources_real"] = self._s3_sources_real()
@@ -36,6 +36,9 @@ class Command(BaseCommand):
         self.stdout.write(json.dumps(results, ensure_ascii=False, indent=1))
         failed = [k for k, v in results.items() if not v["pass"]]
         self.stdout.write("T014-RESULT: " + ("ALL-PASS" if not failed else f"FAILED {failed}"))
+
+    def _client(self):
+        return Client(SERVER_NAME="app6592.acapp.acwing.com.cn")  # B-119: 生产 ALLOWED_HOSTS
 
     def _chat(self, client, message) -> dict:
         resp = client.post(
@@ -63,7 +66,7 @@ class Command(BaseCommand):
                 "answer_len": len(data.get("answer", "")), "sources": len(sources), "tokens": tokens}
 
     def _s3_sources_real(self) -> dict:
-        data = self._chat(Client(), "一句话介绍 RAG（检索增强生成）")
+        data = self._chat(self._client(), "一句话介绍 RAG（检索增强生成）")
         sources = data.get("sources", [])
         checked, real = 0, 0
         for source in sources[:5]:
