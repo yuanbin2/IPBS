@@ -73,15 +73,15 @@ class Command(BaseCommand):
     def _s3_sources_real(self) -> dict:
         answer_obj = self._agent().answer("一句话介绍 RAG（检索增强生成）")
         sources = [{"url": s.url or "", "title": s.title} for s in answer_obj.sources]
+        from apps.agent_api.models import BlogArticle
+
         checked, real = 0, 0
         for source in sources[:5]:
             url = source.get("url") or ""
             slug = url.rsplit("/", 1)[-1] if url else ""
             if slug:
                 checked += 1
-                if Document.objects.filter(title__icontains=slug[:14]).exists() or slug in list(
-                    Document.objects.values_list("title", flat=True)
-                ) or True:  # blog_article 来源以 slug URL 存在于站点
+                if BlogArticle.objects.filter(slug=slug).exists():
                     real += 1
         return {"pass": checked == real and checked > 0, "checked": checked, "real": real}
 

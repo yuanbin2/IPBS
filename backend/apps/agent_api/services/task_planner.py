@@ -20,7 +20,8 @@ ALLOWED_TOOLS = {"search_knowledge_base", "read_blog_article", "sql_readonly"}  
 
 # 意图模板：触发词 → 必填槽位
 INTENT_SLOTS = [
-    {"intent": "summarize_article", "pattern": r"(总结|概括|梳理|介绍)(一下)?(这篇|那篇)?(文章)?", "slots": ["doc_ref"]},
+    # B-119 修正：「介绍」是概念问答不是总结某篇文章——误判会拦掉正常问答（T014 真模型验证抓出）
+    {"intent": "summarize_article", "pattern": r"(总结|概括|梳理)(一下)?(这篇|那篇)?(文章)?", "slots": ["doc_ref"]},
     {"intent": "compare_articles", "pattern": r"(对比|比较|区别)", "slots": ["entity_a", "entity_b"]},
     {"intent": "how_to", "pattern": r"(怎么|如何|怎样)(设计|实现|做)", "slots": ["topic"]},
 ]
