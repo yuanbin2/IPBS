@@ -46,7 +46,7 @@ class Command(BaseCommand):
             content_type="application/json",
         )
         if resp.status_code != 200:
-            return {"status": resp.status_code}
+            return {"status": resp.status_code, "body": resp.content[:200].decode("utf-8", errors="replace")}
         return resp.json()
 
     def _s1_clarification(self, client) -> dict:
@@ -90,6 +90,9 @@ class Command(BaseCommand):
         return {"pass": ok and task.status == "succeeded", "status": task.status}
 
     def _s5_approval(self) -> dict:
+        from apps.agent_api.models import ToolApproval
+
+        ToolApproval.objects.filter(tool_name="t014_write").delete()  # 清前轮残留（审批 15 分钟 TTL 内仍有效）
         spec = ToolSpec(
             name="t014_write", description="验证写入", risk_level="write",
             parameters_schema={"required": ["v"], "types": {"v": "int"}},
