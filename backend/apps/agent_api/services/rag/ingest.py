@@ -350,7 +350,8 @@ def upsert_document_version(knowledge_base, title: str, text: str, content_type:
     ).first()
     created = target is None
     if target is None:
-        target = Document(knowledge_base=knowledge_base, title=title)
+        # B-111/T018: workspace_key 必须取 kb 的——默认值会导致检索 workspace 过滤永远落空
+        target = Document(knowledge_base=knowledge_base, workspace_key=knowledge_base.workspace_key, title=title)
     changed = created or target.content_fingerprint != fingerprint
     target.content_fingerprint = fingerprint
     if changed:
