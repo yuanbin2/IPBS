@@ -160,6 +160,12 @@ def invoke_with_gateway(
                 return message
             except Exception as exc:  # noqa: BLE001 统一分类
                 last_error = exc
+                try:
+                    from .secrets import sanitize_text
+
+                    exc = type(exc)(sanitize_text(str(exc)))  # B-110: 错误消息密钥脱敏兜底
+                except Exception:
+                    pass
                 if not classify_retryable(exc):
                     breaker.record_failure()
                     logger.warning(

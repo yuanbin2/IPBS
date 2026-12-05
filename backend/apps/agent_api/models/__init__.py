@@ -76,3 +76,4 @@ __all__ = [
 ]
 
 from .budget import BudgetAccount, BudgetReservation  # noqa: F401
+from .secrets import SecretRef  # noqa: F401
