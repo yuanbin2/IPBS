@@ -38,7 +38,7 @@ class Command(BaseCommand):
         self.stdout.write("T014-RESULT: " + ("ALL-PASS" if not failed else f"FAILED {failed}"))
 
     def _client(self):
-        return Client(SERVER_NAME="app6592.acapp.acwing.com.cn")  # B-119: 生产 ALLOWED_HOSTS
+        return Client(SERVER_NAME="app6592.acapp.acwing.com.cn", secure=True)  # B-119: 生产 host + https（SECURE_SSL_REDIRECT 免重定向）
 
     def _chat(self, client, message) -> dict:
         resp = client.post(
