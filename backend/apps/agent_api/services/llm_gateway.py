@@ -110,6 +110,9 @@ def invoke_with_gateway(
     purpose: str = "llm-call",
     primary_model: str | None = None,
     sleep=time.sleep,
+    budget_workspace: str | None = None,
+    estimated_tokens: int = 2000,
+    request_id: str = "",
 ):
     """经网关执行 (prompt | llm).invoke(variables)。
 
@@ -118,6 +121,19 @@ def invoke_with_gateway(
     - 全部失败抛 LLMGatewayError（调用方已有本地降级路径时捕获它）。
     """
     last_error: Exception | None = None
+    reservation = None
+    if budget_workspace:
+        try:
+            from .budget import reserve_budget
+
+            reservation = reserve_budget(
+                budget_workspace, purpose, estimated_tokens,
+                model_name=primary_model or "", request_id=request_id,
+            )
+            if reservation is None:
+                raise LLMGatewayError(f"budget denied for workspace={budget_workspace} purpose={purpose}")
+        except ImportError:
+            reservation = None
     for model_name in configured_models(primary_model):
         breaker = _BREAKERS.get(model_name)
         if not breaker.allow():
@@ -132,6 +148,15 @@ def invoke_with_gateway(
                 breaker.record_success()
                 if attempt > 1:
                     logger.info("llm_gateway_retry_success model=%s purpose=%s attempt=%s", model_name, purpose, attempt)
+                if reservation is not None:
+                    try:
+                        from .budget import settle_budget
+
+                        usage = getattr(message, "usage_metadata", None) or {}
+                        actual = int(usage.get("total_tokens") or 0) or estimated_tokens
+                        settle_budget(reservation, actual)
+                    except ImportError:
+                        pass
                 return message
             except Exception as exc:  # noqa: BLE001 统一分类
                 last_error = exc
@@ -152,6 +177,13 @@ def invoke_with_gateway(
                     sleep(delay)
         # 该模型耗尽 → 换下一备用模型
         logger.warning("llm_gateway_model_exhausted model=%s purpose=%s", model_name, purpose)
+    if reservation is not None:
+        try:
+            from .budget import release_budget
+
+            release_budget(reservation)
+        except ImportError:
+            pass
     raise LLMGatewayError(f"all models failed for purpose={purpose}: {last_error}")
 
 
