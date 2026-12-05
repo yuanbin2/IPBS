@@ -51,7 +51,6 @@ from ..views.blog_public import (
     BlogAboutView,
     BlogArchiveView,
     BlogCategoryListView,
-    BlogStatsView,
     BlogCommentCreateView,
     BlogCommentModerateView,
     BlogCommentModerationListView,
@@ -60,6 +59,7 @@ from ..views.blog_public import (
     BlogCommentReportReviewView,
     BlogSettingsView,
     BlogTagListView,
+    BlogStatsView,
 )
 from ..views.blog_restrictions import (
     BlogInteractionAppealView,

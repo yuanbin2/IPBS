@@ -553,3 +553,20 @@ class BlogCommentReportReviewView(APIView):
                 metadata={"report_id": report.pk, "comment_id": report.comment_id},
             )
         return Response({"id": report.pk, "status": target_status, "changed": True})
+
+
+class BlogStatsView(APIView):
+    """B-120: 概览聚合统计——一次返回真实总数（避免前端数分页第一页）。"""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        from ..models import ArticleCategory, BlogArticle, Document
+
+        published = BlogArticle.objects.filter(status=BlogArticle.Status.PUBLISHED)
+        return Response({
+            "published_articles": published.count(),
+            "categories": ArticleCategory.objects.count(),
+            "kb_documents": Document.objects.filter(tombstone=False).count(),
+            "kb_linked_articles": published.filter(knowledge_document_id__isnull=False).count(),
+        })
