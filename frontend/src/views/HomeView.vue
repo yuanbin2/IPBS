@@ -8,6 +8,8 @@ const auth = useAuthStore();
 
 const stats = ref({
   articleCount: 0,
+  kbDocumentCount: 0,
+  kbLinkedArticles: 0,
   knowledgeBaseCount: 0,
   totalAgentRuns: 0,
   averageLatencyMs: 0
@@ -42,14 +44,17 @@ const today = computed(() => {
 
 onMounted(async () => {
   try {
-    const [articles, knowledgeBases, observability] = await Promise.allSettled([
-      requestJson("/api/agent/blog/articles/"),
+    const [stats, knowledgeBases, observability] = await Promise.allSettled([
+      requestJson("/api/agent/blog/stats/"),
       requestJson("/api/agent/knowledge-bases/"),
       auth.canViewObservability ? requestJson("/api/agent/observability/") : Promise.resolve(null)
     ]);
 
-    if (articles.status === "fulfilled") {
-      stats.value.articleCount = Array.isArray(articles.value) ? articles.value.length : 0;
+    // B-120: 概览统计改用聚合端点——分页 API 的数组长度只是第一页（50），不是真实总数
+    if (stats.status === "fulfilled" && stats.value) {
+      stats.value.articleCount = stats.value.published_articles ?? 0;
+      stats.value.kbDocumentCount = stats.value.kb_documents ?? 0;
+      stats.value.kbLinkedArticles = stats.value.kb_linked_articles ?? 0;
     }
     if (knowledgeBases.status === "fulfilled") {
       stats.value.knowledgeBaseCount = Array.isArray(knowledgeBases.value) ? knowledgeBases.value.length : 0;
@@ -101,9 +106,9 @@ async function requestJson(url: string, options: RequestInit = {}) {
         <span class="metric-hint">已发布总数</span>
       </div>
       <div class="metric">
-        <span class="metric-value">{{ statsLoading ? "—" : stats.knowledgeBaseCount }}</span>
-        <span class="metric-label">知识库</span>
-        <span class="metric-hint">已创建数</span>
+        <span class="metric-value">{{ statsLoading ? "—" : stats.kbDocumentCount }}</span>
+        <span class="metric-label">知识库文档</span>
+        <span class="metric-hint">已收录 {{ stats.kbLinkedArticles }} 篇博客文章</span>
       </div>
       <div v-if="auth.canViewObservability" class="metric">
         <span class="metric-value">{{ statsLoading ? "—" : stats.totalAgentRuns }}</span>
