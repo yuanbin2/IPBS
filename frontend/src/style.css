@@ -7353,3 +7353,17 @@ img {
   .doc-meta { flex-wrap: wrap; }
   .doc-actions { width: 100%; }
 }
+
+
+/* --- B-122 对话页移动端：会话面板紧凑化 + AI 回复标题字号收敛 ------------ */
+@media (max-width: 768px) {
+  /* 会话面板（项目/全部对话/会话历史）限高可滚，不再全展开挤压对话流 */
+  .agent-panel {
+    max-height: min(24dvh, 220px);
+    overflow-y: auto;
+  }
+  /* AI 回复 Markdown 大标题收敛（MdPreview 默认 h1 过大） */
+  .agent-md-preview .md-editor-preview h1 { font-size: 20px; margin: 10px 0 6px; }
+  .agent-md-preview .md-editor-preview h2 { font-size: 17px; margin: 8px 0 5px; }
+  .agent-md-preview .md-editor-preview h3 { font-size: 16px; margin: 6px 0 4px; }
+}
