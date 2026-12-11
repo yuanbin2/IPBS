@@ -38,8 +38,8 @@ export class WebClipError extends Error {
     this.code = code;
   }
 }
-/** 允许的博客地址：本地调试站点 + 云服务器部署站；生产域名确定后替换 IP 项。 */
-export const DEFAULT_TARGET_ORIGINS = ["http://127.0.0.1:8001", "http://127.0.0.1:5173", "http://127.0.0.1:5174", "http://82.157.69.165"];
+/** 允许的博客地址：本地调试站点 + 云服务器部署站 + AcWing AcApp 部署站。 */
+export const DEFAULT_TARGET_ORIGINS = ["http://127.0.0.1:8001", "http://127.0.0.1:5173", "http://127.0.0.1:5174", "http://82.157.69.165", "https://app6592.acapp.acwing.com.cn"];
 
 
 export function utf8ByteLength(value) {

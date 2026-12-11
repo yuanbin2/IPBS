@@ -35,6 +35,7 @@ V2.9.1 起本扩展是 **MarkDownload 风格的通用网页剪藏**（自研移�
 | `http://127.0.0.1:5173` | 独立 Vite 调试 |
 | `http://127.0.0.1:5174` | 桌面端默认端口（不变） |
 | `http://82.157.69.165` | 云服务器部署站（腾讯云，HTTP） |
+| `https://app6592.acapp.acwing.com.cn` | AcWing AcApp 部署站（HTTPS） |
 
 ## 使用步骤
 
